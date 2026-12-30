@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { t } from '../i18n';
 import { colors, fonts, ui } from '../theme';
 
 import { localDay } from '../date';
@@ -46,47 +47,47 @@ export function WaterSystem({ lat, lon, inUs, onlyIfPoor, onMissing }: { lat: nu
 
   if (!inUs) return null;
   if (onlyIfPoor && !(r && r !== 'none' && r.healthBased)) return null;
-  const date = saved ? `${fresh ? 'fetched' : 'saved'} ${localDay(saved.savedAt)}` : '';
+  const date = saved ? t(fresh ? 'fetched {date}' : 'saved {date}', { date: localDay(saved.savedAt) }) : '';
 
   return (
     <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.heading}>Your water system</Text>
+      <Text accessibilityRole="header" style={styles.heading}>{t('Your water system')}</Text>
       {!r ? (
         <Text style={styles.text}>
-          {failed ? "Couldn't reach EPA drinking water records right now." : 'Checking EPA drinking water records…'}
+          {failed ? t("Couldn't reach EPA drinking water records right now.") : t('Checking EPA drinking water records…')}
         </Text>
       ) : r === 'none' ? (
         <Text style={styles.text}>
-          EPA has no public water system mapped at your location. If your home uses a private well, test it once a year.
+          {t('EPA has no public water system mapped at your location. If your home uses a private well, test it once a year.')}
         </Text>
       ) : (
         <>
           <Text style={styles.text}>
             <Text style={styles.name}>{displayName(r.name)}</Text>
-            {r.population ? ` serves about ${r.population.toLocaleString()} people.` : '.'}
+            {r.population ? t(' serves about {n} people.', { n: r.population.toLocaleString() }) : '.'}
           </Text>
           {r.quartersWithViolations || r.current ? (
             <View accessible={r.healthBased} accessibilityRole={r.healthBased ? 'alert' : undefined} style={r.healthBased ? styles.urgent : undefined}>
               <Text style={r.healthBased ? styles.urgentText : styles.text}>
-                {r.healthBased ? 'Health-based violation' : 'Violations'} in {r.quartersWithViolations} of the last 12 quarters
-                {r.current ? ', one still open' : ''}
+                {t(r.healthBased ? 'Health-based violation in {n} of the last 12 quarters' : 'Violations in {n} of the last 12 quarters', { n: r.quartersWithViolations })}
+                {r.current ? t(', one still open') : ''}
                 {r.contaminants.length ? `: ${r.contaminants.join(', ')}.` : '.'}
               </Text>
             </View>
           ) : (
-            <Text style={styles.text}>No violations reported in the last 3 years.</Text>
+            <Text style={styles.text}>{t('No violations reported in the last 3 years.')}</Text>
           )}
           {r.reportUrl ? (
             <Pressable accessibilityRole="link" onPress={() => Linking.openURL(r.reportUrl!)} style={styles.linkHit}>
-              <Text style={styles.link}>Full EPA report for this system</Text>
+              <Text style={styles.link}>{t('Full EPA report for this system')}</Text>
             </Pressable>
           ) : null}
         </>
       )}
       {r ? (
         <Text style={styles.source}>
-          Source: EPA ECHO drinking water records (last 3 years) and EPA water system service areas, {date}.
-          {failed ? ' Showing the saved copy.' : ''}
+          {t('Source: EPA ECHO drinking water records (last 3 years) and EPA water system service areas, {date}.', { date })}
+          {failed ? ` ${t('Showing the saved copy.')}` : ''}
         </Text>
       ) : null}
     </View>

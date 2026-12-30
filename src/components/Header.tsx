@@ -7,6 +7,7 @@ import { Logo } from './Logo';
 import { Menu } from './Menu';
 import { Tap } from './Tap';
 import { spring } from '../motion';
+import { t } from '../i18n';
 import { colors, fixed, fonts, HEADER_BAR as BAR } from '../theme';
 
 // 1 while the header is on screen, 0 once it has slid away. Shared so the plan's progress strip can ride under it.
@@ -61,7 +62,7 @@ export function Header({ route }: { route: { name: string } }) {
       <View style={styles.bar}>
         {/* The welcome screen has no wordmark. It is a way home: it opens the plan (which sends a new user to setup). */}
         {route.name === 'index' ? <View /> : (
-          <Tap accessibilityRole="link" accessibilityLabel="Kestrel, go to your plan" onPress={() => router.dismissTo('/plan')} style={styles.home}>
+          <Tap accessibilityRole="link" accessibilityLabel={t('Kestrel, go to your plan')} onPress={() => router.dismissTo('/plan')} style={styles.home}>
             <View style={styles.wordmark}>
               <Logo size={26} bare />
               <Text style={styles.brand}>Kestrel</Text>

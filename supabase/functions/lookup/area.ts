@@ -1,5 +1,5 @@
 // lookup?kind=area: country, county and FEMA NRI hazard ratings for a point.
-// No imports, so jest can test it as well as Deno running it.
+import { arcgis, atPoint, type County, countyAt, fccCounty, type Fetch, getJson, nri } from './county.ts';
 
 // Hazard names must match what buildKit (src/kit/rules.ts) checks for.
 export const HAZARD_FIELDS: Record<string, string> = {
@@ -16,67 +16,52 @@ export const HAZARD_FIELDS: Record<string, string> = {
   drought: 'DRGT_RISKR',
 };
 
-const NRI_URL =
-  'https://services.arcgis.com/XG15cJAlne2vxtgt/arcgis/rest/services/National_Risk_Index_Counties/FeatureServer/0/query';
+// Esri's public world country outlines.
+const COUNTRIES_URL =
+  'https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/World_Countries_(Generalized)/FeatureServer/0/query';
 // Identify ourselves to the free OpenStreetMap-based services.
 const USER_AGENT = 'Kestrel/1.0 (Rotary hackathon emergency-kit app)';
 
 const TERRITORIES = new Set(['PR', 'GU', 'VI', 'AS', 'MP']);
+const NRI_FIELDS = ['NRI_VER', ...Object.values(HAZARD_FIELDS)];
 
-type Fetch = typeof fetch;
+const abroad = (cc: unknown) => ({
+  country_code: typeof cc === 'string' ? cc.toUpperCase() : null,
+  in_us: false,
+  county: null,
+  state: null,
+  county_fips: null,
+  hazards: [],
+});
 
-async function getJson(f: Fetch, url: string, headers?: Record<string, string>) {
-  const res = await f(url, { headers, signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) throw new Error(`${new URL(url).host} returned HTTP ${res.status}`);
-  return res.json();
-}
+const inCounty = (c: County, attrs: Record<string, unknown>) => ({
+  // Territories have their own rows in src/data/jmp.json, so the water section needs their own code.
+  country_code: c.state && TERRITORIES.has(c.state) ? c.state : 'US',
+  in_us: true,
+  county: c.name,
+  state: c.state,
+  county_fips: c.fips,
+  nri_version: attrs.NRI_VER ?? null,
+  hazards: Object.entries(HAZARD_FIELDS)
+    .filter(([, field]) => typeof attrs[field] === 'string')
+    .map(([type, field]) => ({ type, rating: attrs[field] as string })),
+});
 
 export async function fetchArea(lat: number, lon: number, f: Fetch = fetch) {
-  const fcc = await getJson(f, `https://geo.fcc.gov/api/census/area?lat=${lat}&lon=${lon}&format=json`);
-  const county = fcc.results?.[0];
-  const fips: unknown = county?.county_fips;
+  const county = await countyAt(lat, lon, f, NRI_FIELDS);
+  if (county) return inCounty(county, county.attrs);
 
-  if (typeof fips !== 'string' || !/^\d{5}$/.test(fips)) {
-    // Not a US county: FCC has nothing, so ask Photon (OpenStreetMap data) for the country only.
-    // The spec named Nominatim, but it failed every call from the deployed function.
-    const photon = await getJson(
-      f,
-      `https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&limit=1&radius=100`,
-      { 'User-Agent': USER_AGENT },
-    );
-    const cc = photon.features?.[0]?.properties?.countrycode;
-    return {
-      country_code: typeof cc === 'string' ? cc.toUpperCase() : null,
-      in_us: false,
-      county: null,
-      state: null,
-      county_fips: null,
-      hazards: [],
-    };
-  }
-
-  const params = new URLSearchParams({
-    where: `STCOFIPS='${fips}'`,
-    outFields: ['NRI_VER', ...Object.values(HAZARD_FIELDS)].join(','),
-    returnGeometry: 'false',
-    f: 'json',
+  // Outside the US, or just off its coast. The outlines settle most foreign points without the slow FCC.
+  const country = await arcgis(f, 'Country outlines', COUNTRIES_URL, { ...atPoint(lat, lon), outFields: 'ISO,AFF_ISO' }).catch((e) => {
+    console.error('Country outlines failed, asking the FCC', e);
+    return null;
   });
-  const nri = await getJson(f, `${NRI_URL}?${params}`);
-  // ArcGIS reports a bad query as HTTP 200 with an error body.
-  if (nri.error) throw new Error(`FEMA NRI error: ${JSON.stringify(nri.error)}`);
-  const attrs = nri.features?.[0]?.attributes ?? {};
+  if (country && country.AFF_ISO !== 'US') return abroad(country.ISO);
 
-  return {
-    // Territories have their own rows in src/data/jmp.json, so the water section needs their own code.
-    country_code: TERRITORIES.has(county.state_code) ? county.state_code : 'US',
-    in_us: true,
-    // FCC sends this placeholder for GU, VI, AS and MP.
-    county: county.county_name === 'data unavailable' ? null : (county.county_name ?? null),
-    state: county.state_code ?? null,
-    county_fips: fips,
-    nri_version: attrs.NRI_VER ?? null,
-    hazards: Object.entries(HAZARD_FIELDS)
-      .filter(([, field]) => typeof attrs[field] === 'string')
-      .map(([type, field]) => ({ type, rating: attrs[field] as string })),
-  };
+  const coastal = await fccCounty(lat, lon, f);
+  if (coastal) return inCounty(coastal, (await nri(f, { where: `STCOFIPS='${coastal.fips}'` }, NRI_FIELDS)) ?? {});
+
+  // Small islands the outlines leave out, and open ocean: Photon (OpenStreetMap data) knows the nearest country.
+  const photon = await getJson(f, `https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&limit=1&radius=100`, { 'User-Agent': USER_AGENT });
+  return abroad(photon.features?.[0]?.properties?.countrycode);
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Step } from './Steps';
+import { known, rich, t } from '../i18n';
 import { colors, fonts, ui } from '../theme';
 
 import type { Hazard } from '../kit/rules';
@@ -36,7 +37,7 @@ function useGuidance({ lat, lon, gallons, countryCode, hazards, activeAlerts }: 
 
 const line = (l: WaterLine, style = styles.text) => (
   <Text key={l.id} style={style}>
-    {l.text} <Text style={styles.source}>Source: {l.source}</Text>
+    {l.text} <Text style={styles.source}>{t('Source: {name}', { name: known(l.source) })}</Text>
   </Text>
 );
 
@@ -46,7 +47,7 @@ export function WaterSafety(props: Props) {
   if (props.urgentOnly && !urgent) return null;
   return (
     <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.heading}>Water safety</Text>
+      <Text accessibilityRole="header" style={styles.heading}>{t('Water safety')}</Text>
       {urgent ? (
         <View accessibilityRole="alert" style={styles.urgent}>
           {line(g.disaster!, styles.urgentText)}
@@ -55,8 +56,8 @@ export function WaterSafety(props: Props) {
       {props.urgentOnly ? null : (
         <>
           <Text style={styles.text}>
-            Store <Text style={styles.qty}>{g.gallons} gallons</Text> for your household (3 days).{' '}
-            <Text style={styles.source}>Source: Ready.gov</Text>
+            {rich('Store {amount} for your household (3 days).', { amount: <Text style={styles.qty}>{t('{n} gallons', { n: g.gallons })}</Text> })}{' '}
+            <Text style={styles.source}>{t('Source: {name}', { name: 'Ready.gov' })}</Text>
           </Text>
           {g.baseline ? line(g.baseline) : null}
           {g.disaster && !g.urgent ? line(g.disaster) : null}
@@ -71,7 +72,7 @@ export function WaterTreatment(props: Props) {
   const g = useGuidance(props);
   return (
     <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.heading}>If you need to make water safe</Text>
+      <Text accessibilityRole="header" style={styles.heading}>{t('If you need to make water safe')}</Text>
       {g.steps.map((s) => (
         <Step key={s.id}>
           {line(s)}

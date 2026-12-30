@@ -7,6 +7,7 @@ import type { IconName } from '../src/components/Icon';
 import { IconBadge, Step } from '../src/components/Steps';
 import { Tap } from '../src/components/Tap';
 import { useLocalArea } from '../src/useLocalArea';
+import { known, t } from '../src/i18n';
 import { colors, fonts, ui, pageScroll } from '../src/theme';
 
 // ordered: the lines are a sequence, so they get numbers.
@@ -75,24 +76,24 @@ export default function AfterScreen() {
   const topics = a.inUs ? [...TOPICS, AID] : TOPICS;
   return (
     <ScrollView style={pageScroll} onScroll={onHeaderScroll} scrollEventThrottle={16} contentContainerStyle={ui.screen}>
-      <PageHeader title="After a disaster" place={a.place.label} />
-      {topics.map((t) => (
-        <View key={t.title} style={ui.card}>
+      <PageHeader title={t('After a disaster')} place={a.place.label} />
+      {topics.map((topic) => (
+        <View key={topic.title} style={ui.card}>
           <View style={styles.head}>
-            <IconBadge name={t.icon} />
-            <Text accessibilityRole="header" style={[ui.cardTitle, styles.grow]}>{t.title}</Text>
+            <IconBadge name={topic.icon} />
+            <Text accessibilityRole="header" style={[ui.cardTitle, styles.grow]}>{t(topic.title)}</Text>
           </View>
-          {t.lines.map((l, i) => (
-            <Step key={l} n={t.ordered ? i + 1 : undefined}>
-              <Text style={styles.text}>{l}</Text>
+          {topic.lines.map((l, i) => (
+            <Step key={l} n={topic.ordered ? i + 1 : undefined}>
+              <Text style={styles.text}>{t(l)}</Text>
             </Step>
           ))}
-          {t.link ? (
-            <Tap accessibilityRole="link" onPress={() => Linking.openURL(t.link![1])} style={styles.linkHit}>
-              <Text style={styles.link}>{t.link[0]}</Text>
+          {topic.link ? (
+            <Tap accessibilityRole="link" onPress={() => Linking.openURL(t(topic.link![1]))} style={styles.linkHit}>
+              <Text style={styles.link}>{t(topic.link[0])}</Text>
             </Tap>
           ) : null}
-          <Text style={styles.source}>Source: {t.source}.</Text>
+          <Text style={styles.source}>{t('Source: {name}', { name: known(topic.source) })}.</Text>
         </View>
       ))}
     </ScrollView>

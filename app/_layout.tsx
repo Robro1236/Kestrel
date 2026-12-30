@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Header } from '../src/components/Header';
 import { ScreenFade } from '../src/components/ScreenFade';
+import { useLang } from '../src/i18n';
 import { colors } from '../src/theme';
 import { useAppFonts } from '../src/useAppFonts';
 
@@ -13,8 +14,11 @@ export default function RootLayout() {
   useAppFonts();
   const bottom = useSafeAreaInsets().bottom;
   useEffect(registerOffline, []);
+  const lang = useLang();
+  if (!lang) return null; // one read from this device's storage
   return (
     <Stack
+      key={lang} // redraws every screen when the language changes
       // Native stacks already animate between screens; web needs its own ease-in.
       screenLayout={Platform.OS === 'web' ? ({ children }) => <ScreenFade>{children}</ScreenFade> : undefined}
       screenOptions={{

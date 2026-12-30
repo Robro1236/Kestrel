@@ -1,5 +1,5 @@
 // lookup?kind=places: OpenStreetMap places (Overpass, or Photon when Overpass is down) and FEMA open shelters near a point.
-// No imports, so jest can test it as well as Deno running it.
+import { countyAt, fccCounty, type Fetch } from './county.ts';
 
 export const CATEGORIES = ['hospital', 'fire_station', 'police', 'pharmacy', 'food_bank'] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -26,8 +26,6 @@ const OVERPASS_BUDGET_MS = 35_000;
 const SHELTERS_URL = 'https://gis.fema.gov/arcgis/rest/services/NSS/OpenShelters/MapServer/0/query';
 // Same identity area.ts sends to the free OpenStreetMap-based services.
 const USER_AGENT = 'Kestrel/1.0 (Rotary hackathon emergency-kit app)';
-
-type Fetch = typeof fetch;
 
 async function getJson(f: Fetch, url: string, init: RequestInit, timeoutMs: number) {
   const res = await f(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
@@ -175,21 +173,18 @@ async function shelters(lat: number, lon: number, f: Fetch): Promise<Shelter[]> 
 }
 
 // Official hospital list: CMS Hospital General Information (Medicare-certified hospitals), filtered to ones with an emergency department.
-// It has no coordinates, so it is found by county (from the FCC, as area.ts does) and by name to the OSM places.
+// It has no coordinates, so it is found by county (county.ts) and by name to the OSM places.
 const CMS_URL = 'https://data.cms.gov/provider-data/api/1/datastore/query/xubh-q36u/0';
 export type ErHospital = { name: string; address: string; city: string; phone: string };
 
 const countyName = (s: string) => s.toUpperCase().replace(/ (COUNTY|PARISH|BOROUGH|CENSUS AREA|MUNICIPALITY|CITY AND BOROUGH)$/, '');
 
-type County = { name: string; state: string };
+type CmsCounty = { name: string; state: string };
 
-async function countyAt(lat: number, lon: number, f: Fetch): Promise<County | null> {
-  const fcc = await getJson(f, `https://geo.fcc.gov/api/census/area?lat=${lat}&lon=${lon}&format=json`, {}, 10_000);
-  const c = fcc.results?.[0];
-  return typeof c?.county_name === 'string' && typeof c?.state_code === 'string' ? { name: countyName(c.county_name), state: c.state_code } : null;
-}
+const forCms = (c: Awaited<ReturnType<typeof fccCounty>>): CmsCounty | null =>
+  c?.name && c.state ? { name: countyName(c.name), state: c.state } : null;
 
-async function cmsErs(c: County, f: Fetch): Promise<(ErHospital & { zip: string; state: string })[]> {
+async function cmsErs(c: CmsCounty, f: Fetch): Promise<(ErHospital & { zip: string; state: string })[]> {
   const params = new URLSearchParams({
     'conditions[0][property]': 'countyparish',
     'conditions[0][value]': c.name,
@@ -227,13 +222,13 @@ async function byDistance(lat: number, lon: number, list: Awaited<ReturnType<typ
 // About 25 km out in each direction: the nearest ER can be over the county line (Yuba City's is in the next county).
 const NEAR_DEG = 0.23;
 
-// The point's own county first, then the counties ~25 km around it. null when the own county's FCC or CMS lookup fails,
-// so the cache retries soon instead of keeping "no hospitals" for a week; a neighbor that fails is just left out.
+// The point's own county first, then the counties ~25 km around it. null when the own county or its CMS lookup fails,
+// so the cache retries soon instead of keeping "no hospitals" for a week; a neighbor that fails, or a point in the sea, is just left out.
 async function erHospitals(lat: number, lon: number, f: Fetch): Promise<{ hospitals: ErHospital[] | null; counties: string[] }> {
   try {
     const dLon = NEAR_DEG / Math.max(Math.cos((lat * Math.PI) / 180), 0.01);
-    const around = [[NEAR_DEG, 0], [-NEAR_DEG, 0], [0, dLon], [0, -dLon]].map(([a, b]) => countyAt(lat + a, lon + b, f).catch(() => null));
-    const own = await countyAt(lat, lon, f);
+    const around = [[NEAR_DEG, 0], [-NEAR_DEG, 0], [0, dLon], [0, -dLon]].map(([a, b]) => countyAt(lat + a, lon + b, f).then(forCms, () => null));
+    const own = forCms((await countyAt(lat, lon, f)) ?? (await fccCounty(lat, lon, f)));
     if (!own) return { hospitals: [], counties: [] };
     const counties = [own];
     for (const c of await Promise.all(around)) {

@@ -7,6 +7,7 @@ import { Loading } from '../src/components/Loading';
 import { PageHeader } from '../src/components/PageHeader';
 import { isAtLeastModerate } from '../src/kit/rules';
 import { useLocalArea } from '../src/useLocalArea';
+import { t } from '../src/i18n';
 import { ui, pageScroll } from '../src/theme';
 
 export default function HazardsScreen() {
@@ -20,7 +21,7 @@ export default function HazardsScreen() {
   const airCard = <AirBanner key="air" air={air} />;
   return (
     <ScrollView style={pageScroll} onScroll={onHeaderScroll} scrollEventThrottle={16} contentContainerStyle={ui.screen}>
-      <PageHeader title="Local hazards" place={a.place.label} />
+      <PageHeader title={t('Local hazards')} place={a.place.label} />
       {empty ? [airCard, list] : [list, airCard]}
     </ScrollView>
   );

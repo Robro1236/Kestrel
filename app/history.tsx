@@ -10,6 +10,7 @@ import { type Declaration, declarationPage, fetchDeclarations } from '../src/dat
 import { localDay } from '../src/date';
 import { popIn, spring } from '../src/motion';
 import { useLocalArea } from '../src/useLocalArea';
+import { known, rich, t } from '../src/i18n';
 import { colors, fonts, headerPad, ui, pageScroll, fixed } from '../src/theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -37,17 +38,17 @@ export default function HistoryScreen() {
   }, [fips]);
 
   if (!a) return <Loading />;
-  const county = a.area?.county ?? 'Your county';
+  const county = a.area?.county ?? t('Your county');
   const message = !a.inUs
-    ? 'Disaster history is only available for US counties.'
+    ? t('Disaster history is only available for US counties.')
     : !fips
-      ? a.areaFailed ? "Couldn't load your county. Check your connection and try again." : 'Checking your county…'
+      ? a.areaFailed ? t("Couldn't load your county. Check your connection and try again.") : t('Checking your county…')
       : list === 'failed'
-        ? "Couldn't load FEMA's disaster history right now. Check your connection and try again."
+        ? t("Couldn't load FEMA's disaster history right now. Check your connection and try again.")
         : !list
-          ? 'Loading disaster history…'
+          ? t('Loading disaster history…')
           : !list.length
-            ? `FEMA has no federal disaster declarations on record for ${county}.`
+            ? t('FEMA has no federal disaster declarations on record for {county}.', { county })
             : null;
 
   return (
@@ -55,14 +56,15 @@ export default function HistoryScreen() {
       <ScrollView style={pageScroll} onScroll={onHeaderScroll} scrollEventThrottle={16} contentContainerStyle={styles.grow}>
         {/* A tap anywhere that isn't a control or the open card closes the card. Not a screen-reader stop: the dot toggles it too. */}
         <Pressable accessible={false} focusable={false} disabled={active === null} onPress={() => setActive(null)} style={[ui.screen, styles.grow]}>
-        <PageHeader title="Disaster history" place={a.place.label} />
+        <PageHeader title={t('Disaster history')} place={a.place.label} />
         {message || !Array.isArray(list) ? (
           <Text style={[styles.muted, styles.pad]}>{message}</Text>
         ) : (
           <>
             <Text style={[styles.summary, styles.pad]}>
-              {county} has had <Text style={styles.num}>{list.length}</Text> federal disaster
-              {list.length === 1 ? '' : 's'} declared. The most recent was {list[0].date}.
+              {rich(list.length === 1 ? '{county} has had {n} federal disaster declared. The most recent was {date}.' : '{county} has had {n} federal disasters declared. The most recent was {date}.', {
+                county, n: <Text style={styles.num}>{list.length}</Text>, date: list[0].date,
+              })}
             </Text>
             {/* One spine down the middle; entries alternate sides, each joined to it by a short branch. */}
             <View style={styles.timeline}>
@@ -82,9 +84,9 @@ export default function HistoryScreen() {
             {/* The spine stops at a cap, so the end of FEMA's records reads as the end, not a page that failed to load more. */}
             <View style={styles.end}>
               <View style={styles.cap} />
-              <Text style={styles.endText}>The data ends here</Text>
+              <Text style={styles.endText}>{t('The data ends here')}</Text>
             </View>
-            <Text style={[styles.source, styles.pad]}>Source: OpenFEMA disaster declarations, checked {localDay(new Date().toISOString())}</Text>
+            <Text style={[styles.source, styles.pad]}>{t('Source: OpenFEMA disaster declarations, checked {date}', { date: localDay(new Date().toISOString()) })}</Text>
           </>
         )}
         </Pressable>
@@ -117,7 +119,7 @@ function Event({ d, left, on, up, onToggle, onExpand }: { d: Declaration; left: 
       <Animated.View style={{ transform: [{ scale: sel.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }] }}>
         <Tap
           accessibilityRole="button"
-          accessibilityLabel={`Details: ${d.type}, ${d.date}`}
+          accessibilityLabel={t('Details: {type}, {date}', { type: known(d.type), date: d.date })}
           aria-expanded={on}
           hitSlop={16}
           onPress={onToggle}
@@ -134,7 +136,7 @@ function Event({ d, left, on, up, onToggle, onExpand }: { d: Declaration; left: 
         {/* The text opens the same card as the dot; the dot stays the one control screen readers hear. */}
         <Tap accessible={false} focusable={false} onPress={onToggle} scale={press} style={styles.entry}>
           <Text style={[styles.date, align]}>{d.date}</Text>
-          <Text style={[styles.type, align, on && styles.typeOn]}>{d.type}</Text>
+          <Text style={[styles.type, align, on && styles.typeOn]}>{known(d.type)}</Text>
           {d.name ? <Text style={[styles.name, align]}>{d.name}</Text> : null}
         </Tap>
       </View>
@@ -176,7 +178,7 @@ function Details({ shown, d, fromLeft, up, onExpand }: { shown: Animated.Value; 
         >
           <Facts d={d} />
           {/* After the facts, so it is drawn on top of the first line and gets the tap. */}
-          <Tap accessibilityRole="button" accessibilityLabel="Full screen" onPress={onExpand} style={styles.corner}>
+          <Tap accessibilityRole="button" accessibilityLabel={t('Full screen')} onPress={onExpand} style={styles.corner}>
             <Icon name="expand" size={18} color={colors.muted} />
           </Tap>
         </AnimatedPressable>
@@ -199,12 +201,12 @@ function FullDetails({ d, onClose }: { d: Declaration; onClose: () => void }) {
       <ScrollView onScroll={onHeaderScroll} scrollEventThrottle={16} contentContainerStyle={[ui.screen, styles.fullBody]}>
         <View style={styles.fullHead}>
           <Text style={ui.eyebrow}>{d.date}</Text>
-          <Text accessibilityRole="header" style={ui.pageTitle}>{d.type}</Text>
+          <Text accessibilityRole="header" style={ui.pageTitle}>{known(d.type)}</Text>
           {d.name ? <Text style={styles.summary}>{d.name}</Text> : null}
         </View>
         <Facts d={d} />
       </ScrollView>
-      <Tap accessibilityRole="button" accessibilityLabel="Exit full screen" onPress={close} style={[styles.corner, styles.exit]}>
+      <Tap accessibilityRole="button" accessibilityLabel={t('Exit full screen')} onPress={close} style={[styles.corner, styles.exit]}>
         <Icon name="close" size={22} color={colors.muted} />
       </Tap>
     </Animated.View>
@@ -213,25 +215,25 @@ function FullDetails({ d, onClose }: { d: Declaration; onClose: () => void }) {
 
 // Only what the timeline row doesn't already say: the kind of declaration, the incident period and the federal help.
 function Facts({ d }: { d: Declaration }) {
-  const period = !d.start ? null : !d.end ? `${d.start} onward` : d.start === d.end ? d.start : `${d.start} to ${d.end}`;
+  const period = !d.start ? null : !d.end ? t('{date} onward', { date: d.start }) : d.start === d.end ? d.start : t('{from} to {to}', { from: d.start, to: d.end });
   return (
     <>
       <View style={styles.first}>
-        <Text style={styles.kind}>{d.kind}</Text>
+        <Text style={styles.kind}>{t(d.kind)}</Text>
         {d.code ? <Text style={styles.detail}>{d.code}</Text> : null}
       </View>
       {period ? (
         <View>
-          <Text style={styles.label}>Incident period</Text>
+          <Text style={styles.label}>{t('Incident period')}</Text>
           <Text style={styles.detail}>{period}</Text>
         </View>
       ) : null}
       <View style={styles.list}>
-        <Text style={styles.label}>Federal help</Text>
-        {d.help.length ? d.help.map((h) => <Text key={h} style={styles.detail}>{h}</Text>) : <Text style={styles.detail}>None listed</Text>}
+        <Text style={styles.label}>{t('Federal help')}</Text>
+        {d.help.length ? d.help.map((h) => <Text key={h} style={styles.detail}>{t(h)}</Text>) : <Text style={styles.detail}>{t('None listed')}</Text>}
       </View>
-      <Tap accessibilityRole="link" accessibilityLabel={`Source: FEMA page for ${d.code || d.type}`} onPress={() => Linking.openURL(declarationPage(d.id))} style={styles.link}>
-        <Text style={styles.linkText}>Source</Text>
+      <Tap accessibilityRole="link" accessibilityLabel={t('Source: FEMA page for {disaster}', { disaster: d.code || known(d.type) })} onPress={() => Linking.openURL(declarationPage(d.id))} style={styles.link}>
+        <Text style={styles.linkText}>{t('Source')}</Text>
       </Tap>
     </>
   );

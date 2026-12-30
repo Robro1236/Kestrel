@@ -182,7 +182,7 @@ The app calls `record_plan()` the **first** time a device builds a kit (an Async
 - Reject lat outside [-90, 90] or lon outside [-180, 180] with HTTP 400.
 - Response `area`: `{ "country_code": "US", "in_us": true, "county": "San Joaquin County", "state": "CA", "county_fips": "06077", "hazards": [{ "type": "inland_flood", "rating": "Relatively High" }], "fetched_at": "...", "stale": false }`
 - Response `places`: `{ "places": [{ "category": "hospital", "name": "...", "lat": 0, "lon": 0, "distance_km": 3.2 }], "shelters": [], "fetched_at": "...", "stale": false }`
-- Upstreams (all confirmed in Task 0, see `docs/data-sources.md`): FCC Area API for county FIPS; FEMA NRI ArcGIS feature service (it returns HTTP 200 with an `error` body on a bad query, so check the body); Photon reverse (`photon.komoot.io`, OpenStreetMap data) for country outside the US, replacing Nominatim, which failed every call from the deployed function (T3); Overpass `https://overpass-api.de/api/interpreter`, then the `maps.mail.ru` mirror, sharing a 35 s budget (overpass-api.de returned HTTP 406 to Supabase in Nov 2026); Photon search as the places fallback; FEMA open shelters.
+- Upstreams (all confirmed in Task 0, see `docs/data-sources.md`): FEMA NRI ArcGIS feature service for the county and its hazards in one query by point (it returns HTTP 200 with an `error` body on a bad query, so check the body); FCC Area API only for Connecticut and points just off the coast (it took 9-11 s from Supabase in Dec 2026); Esri's world country outlines for country outside the US, then Photon reverse (`photon.komoot.io`, OpenStreetMap data) for small islands the outlines leave out, replacing Nominatim, which failed every call from the deployed function (T3); Overpass `https://overpass-api.de/api/interpreter`, then the `maps.mail.ru` mirror, sharing a 35 s budget (overpass-api.de returned HTTP 406 to Supabase in Nov 2026); Photon search as the places fallback; FEMA open shelters.
 
 ### Offline and persistence (`src/storage.ts`)
 
@@ -220,6 +220,13 @@ Total: ~25h human / ~8h with Claude Code. If T7 slips, the plan screen hides Nea
 3. **Native push:** seasonal kit reminders (heat season, fire season).
 4. **Android APK** via EAS Build.
 5. **Mountain House specifics:** cooling centers, evacuation zones, county alert sign-up.
+
+## Added after submission (2026-12-29)
+
+- **Spanish.** The English sentence is the key: `t('…')` in `src/i18n.ts`, Spanish in `src/es.ts`, downloaded only when chosen. It starts in the device's language and can be changed on the welcome screen and in the menu. Safety steps follow ready.gov/es and the CDC's Spanish page. The weather service's own warning text and FEMA's disaster titles stay in English.
+- **Do this next** (`src/kit/next.ts`, `NextUp.tsx`). One free step and one purchase at a time, water first, in the order of Ready.gov's low-cost advice. It only points at the checklist; it has no checkboxes of its own.
+- **Severe weather notifications** (`src/push.ts`, `WeatherAlerts.tsx`, `public/sw.js`, `supabase/functions/alerts/`, migration 0003). Web push for warnings and evacuation orders in the saved place's NWS zones, once per warning. The server stores only zone codes and the push address. Hidden until `EXPO_PUBLIC_VAPID_KEY` is set. Setup: `docs/NOTIFICATIONS.md`.
+- **Daily health check** (`.github/workflows/health.yml`). Runs the smoke script against the live app.
 
 ## Acceptance Criteria
 
@@ -265,13 +272,14 @@ Read `CONSTRAINTS.md` first, and run `npm run check:task` before calling a task 
 
 - App: Vercel keeps every deployment; promote the previous one in the dashboard.
 - Database: the migration only adds tables; roll back with `drop table public.kit_plans, public.lookup_cache; drop function public.prepared_count;`.
+- Severe weather notifications: see "Turn it off" in `docs/NOTIFICATIONS.md`.
 - A failing data source: its section shows its "couldn't check" state; no other section depends on it.
 
 ## Out of Scope
 
 - Accounts and login
 - AI features
-- Multiple languages
+- Languages other than English and Spanish
 - Mountain House-specific data (stretch 5)
 - Non-US hazards and warnings (ThinkHazard, GDACS)
 - Kits longer than 3 days

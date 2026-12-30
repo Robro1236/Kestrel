@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 
 const URL_ = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+const SITE = 'https://kestrel-tan.vercel.app';
 if (!URL_ || !KEY) throw new Error('Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in .env');
 
 const auth = { apikey: KEY, Authorization: `Bearer ${KEY}` };
@@ -73,6 +74,22 @@ for (const [place, qs, cc = 'US'] of [
   });
 }
 
+await check('area: Hartford keeps the county code FEMA files its history under, and has hazards', async () => {
+  const a = await (await fn('kind=area&lat=41.76&lon=-72.68')).json();
+  expect(a.county_fips === '09003' && a.hazards.length === 11, JSON.stringify(a));
+});
+
+await check('area: a San Francisco pier is still in the US', async () => {
+  const a = await (await fn('kind=area&lat=37.81&lon=-122.39')).json();
+  expect(a.county_fips === '06075' && a.hazards.length === 11, JSON.stringify(a));
+});
+
+await check('places: 95391 (the demo ZIP) lists emergency rooms', async () => {
+  const p = await (await fn('kind=places&lat=37.77&lon=-121.54')).json();
+  expect(p.er_hospitals?.length > 0, `er_hospitals = ${JSON.stringify(p.er_hospitals)} (null: the county or CMS lookup failed, see the function log)`);
+  return `${p.er_hospitals.length} hospitals, from ${p.er_counties.join('; ')}`;
+});
+
 for (const [place, qs, cc] of [
   ['Nairobi', 'lat=-1.29&lon=36.82', 'KE'],
   ['Paris', 'lat=48.86&lon=2.35', 'FR'],
@@ -111,6 +128,25 @@ await check('CORS: browser preflight and response are allowed from another site'
   const res = await fn('kind=area&lat=37.78&lon=-121.54', { headers: { ...auth, Origin: origin } });
   expect(res.headers.get('access-control-allow-origin') === '*', `allow-origin: ${res.headers.get('access-control-allow-origin')}`);
 });
+
+// --- the public app ---
+await check('site: the page and its offline script load', async () => {
+  const [page, sw] = await Promise.all(['/', '/sw.js'].map((p) => fetch(`${SITE}${p}`)));
+  expect(page.ok && (await page.text()).includes('id="root"'), `page HTTP ${page.status}`);
+  expect(sw.ok && (await sw.text()).includes('addEventListener'), `sw.js HTTP ${sw.status}`);
+});
+
+// Only once notifications are set up (docs/NOTIFICATIONS.md). A stopped watcher is silent, so this is the one way to notice.
+if (process.env.EXPO_PUBLIC_VAPID_KEY) {
+  await check('alerts: the warning watcher ran in the last 30 minutes', async () => {
+    const res = await fetch(`${URL_}/functions/v1/alerts`);
+    const { last_ok } = await res.json();
+    expect(Date.now() - Date.parse(last_ok) < 30 * 60_000, `HTTP ${res.status}, last good run ${last_ok}`);
+    return `last run ${last_ok}`;
+  });
+} else {
+  console.log('SKIP  alerts watcher (EXPO_PUBLIC_VAPID_KEY is not set)');
+}
 
 // --- the way the app will call it (supabase-js) ---
 const supabase = createClient(URL_, KEY);

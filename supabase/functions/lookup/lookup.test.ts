@@ -7,15 +7,21 @@ import { buildKit } from '../../../src/kit/rules';
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 
 // Responses shaped like the real ones recorded in docs/data-sources.md.
-function fakeUpstream(fccResults: unknown[], nri: unknown = {}): typeof fetch {
+// nri: the county at the point. byFips: NRI's answer when asked by county code instead. country: the outline at the point.
+function fakeUpstream({ fcc = [], nri = [], byFips = [], country = [] }: Record<string, unknown[]>, calls: string[] = []): typeof fetch {
   return (async (input: string | URL | Request) => {
     const url = String(input);
-    if (url.includes('geo.fcc.gov')) return ok({ results: fccResults });
-    if (url.includes('arcgis.com')) return ok(nri);
+    calls.push(new URL(url).host);
+    const features = (rows: unknown[]) => ok({ features: rows.map((attributes) => ({ attributes })) });
+    if (url.includes('geo.fcc.gov')) return ok({ results: fcc });
+    if (url.includes('World_Countries')) return features(country);
+    if (url.includes('National_Risk_Index')) return features(new URL(url).searchParams.has('where') ? byFips : nri);
     if (url.includes('photon.komoot.io')) return ok({ features: [{ properties: { countrycode: 'ke' } }] });
     throw new Error(`unexpected ${url}`);
   }) as typeof fetch;
 }
+
+const SAN_JOAQUIN = { STCOFIPS: '06077', COUNTY: 'San Joaquin', COUNTYTYPE: 'County', STATEABBRV: 'CA', NRI_VER: 'December 2025' };
 
 function memoryCache(rows: Record<string, CacheRow> = {}): Cache & { rows: typeof rows } {
   return {
@@ -35,12 +41,11 @@ const get = (qs: string) => new Request(`http://x/lookup?${qs}`);
 
 // protects=hazard names sent to buildKit; fails_when=a name differs from rules.ts or a rating is dropped; no_claim=live NRI still uses these field names
 test('area: US county maps NRI ratings to buildKit hazard names', async () => {
+  const calls: string[] = [];
   const area = await fetchArea(
     37.78,
     -121.54,
-    fakeUpstream([{ county_fips: '06077', county_name: 'San Joaquin County', state_code: 'CA' }], {
-      features: [{ attributes: { NRI_VER: 'December 2025', ERQK_RISKR: 'Relatively High', IFLD_RISKR: 'Relatively High', CWAV_RISKR: 'No Rating' } }],
-    }),
+    fakeUpstream({ nri: [{ ...SAN_JOAQUIN, ERQK_RISKR: 'Relatively High', IFLD_RISKR: 'Relatively High', CWAV_RISKR: 'No Rating' }] }, calls),
   );
   expect(area).toMatchObject({ in_us: true, country_code: 'US', county: 'San Joaquin County', state: 'CA', county_fips: '06077' });
   expect(area.hazards).toEqual([
@@ -48,21 +53,56 @@ test('area: US county maps NRI ratings to buildKit hazard names', async () => {
     { type: 'inland_flood', rating: 'Relatively High' },
     { type: 'cold_wave', rating: 'No Rating' },
   ]);
+  expect(calls).toEqual(['services.arcgis.com']); // one fast call, not the slow FCC
   expect(Object.keys(HAZARD_FIELDS)).toEqual([
     'earthquake', 'inland_flood', 'coastal_flood', 'heat_wave', 'wildfire', 'hurricane',
     'tornado', 'winter_weather', 'cold_wave', 'ice_storm', 'drought',
   ]);
 });
 
-// protects=non-US places get a country and no hazards; fails_when=empty FCC result throws or claims in_us; no_claim=FCC really returns empty results abroad
-test('area: no FCC county falls back to Photon country', async () => {
-  const area = await fetchArea(-1.29, 36.82, fakeUpstream([]));
+// protects=non-US places get a country and no hazards; fails_when=an empty county result throws, claims in_us, or waits on the slow FCC; no_claim=the country outlines are exact at borders
+test('area: a point in no US county gets its country', async () => {
+  const calls: string[] = [];
+  const area = await fetchArea(-1.29, 36.82, fakeUpstream({ country: [{ ISO: 'KE', AFF_ISO: 'KE' }] }, calls));
   expect(area).toMatchObject({ in_us: false, country_code: 'KE', hazards: [] });
+  expect(calls).toEqual(['services.arcgis.com', 'services.arcgis.com']);
+
+  // A small island missing from the outlines: no FCC county either, so Photon names the country.
+  expect(await fetchArea(4.18, 73.51, fakeUpstream({}))).toMatchObject({ in_us: false, country_code: 'KE', hazards: [] });
+});
+
+// protects=US waterfront homes keep their county and hazards (FEMA's map stops at the shore); fails_when=an off-shore point reads as abroad, with or without a country outline; no_claim=the FCC answers in time from Supabase
+test('area: a point just off the US coast uses the FCC county', async () => {
+  const sf = { fcc: [{ county_fips: '06075', county_name: 'San Francisco County', state_code: 'CA' }], byFips: [{ ERQK_RISKR: 'Very High' }] };
+  for (const country of [[{ ISO: 'US', AFF_ISO: 'US' }], []]) {
+    expect(await fetchArea(37.81, -122.39, fakeUpstream({ ...sf, country }))).toMatchObject({
+      in_us: true, country_code: 'US', county: 'San Francisco County', county_fips: '06075', hazards: [{ type: 'earthquake', rating: 'Very High' }],
+    });
+  }
+});
+
+// protects=Connecticut's disaster history (FEMA has 30 rows under 09003, none under 09110); fails_when=the planning-region code is returned, the hazards are lost, or a missing FCC county is cached as an answer; no_claim=other states keep their county codes
+test('area: Connecticut keeps the old county code and gets hazards', async () => {
+  const nri = [{ STCOFIPS: '09110', COUNTY: 'Capitol', COUNTYTYPE: 'Planning Region', STATEABBRV: 'CT', HRCN_RISKR: 'Relatively Moderate' }];
+  const fcc = [{ county_fips: '09003', county_name: 'Hartford County', state_code: 'CT' }];
+  expect(await fetchArea(41.76, -72.68, fakeUpstream({ nri, fcc }))).toMatchObject({
+    county: 'Hartford County', county_fips: '09003', hazards: [{ type: 'hurricane', rating: 'Relatively Moderate' }],
+  });
+  await expect(fetchArea(41.76, -72.68, fakeUpstream({ nri }))).rejects.toThrow('Connecticut');
+});
+
+// protects=county names on screen; fails_when=the type is doubled ("Carson City City") or a null type is printed; no_claim=the names match the CMS list
+test('area: county names join the type only when it is missing', async () => {
+  const name = async (COUNTY: string, COUNTYTYPE: string | null) =>
+    (await fetchArea(1, 1, fakeUpstream({ nri: [{ ...SAN_JOAQUIN, COUNTY, COUNTYTYPE }] }))).county;
+  expect(await name('Orleans', 'Parish')).toBe('Orleans Parish');
+  expect(await name('Carson City', 'City')).toBe('Carson City');
+  expect(await name('District of Columbia', null)).toBe('District of Columbia');
 });
 
 // protects=NRI query errors surface as failures; fails_when=an HTTP-200 error body is returned as "no hazards"; no_claim=other ArcGIS error shapes
 test('area: NRI error body throws', async () => {
-  const f = fakeUpstream([{ county_fips: '06077' }], { error: { code: 400 } });
+  const f = (async () => ok({ error: { code: 400 } })) as unknown as typeof fetch;
   await expect(fetchArea(37.78, -121.54, f)).rejects.toThrow('FEMA NRI');
 });
 
@@ -183,21 +223,22 @@ test('handler: CORS on preflight, success and error responses', async () => {
 
 // protects=upstream oddities fail loudly or degrade honestly; fails_when=an FCC 500 looks like "not in the US", or a county missing from NRI throws; no_claim=these are the only odd responses upstreams send
 test('area: upstream edge cases', async () => {
-  const fcc500 = (async () => new Response('x', { status: 500 })) as unknown as typeof fetch;
+  const fcc500 = (async (input: string | URL | Request) =>
+    String(input).includes('fcc') ? new Response('x', { status: 500 }) : ok({ features: [] })) as typeof fetch;
   await expect(fetchArea(1, 1, fcc500)).rejects.toThrow('geo.fcc.gov returned HTTP 500');
 
-  const noNri = await fetchArea(18.2, -66.5, fakeUpstream([{ county_fips: '72001', county_name: 'Adjuntas', state_code: 'PR' }], { features: [] }));
+  const noNri = await fetchArea(18.2, -66.5, fakeUpstream({ fcc: [{ county_fips: '72001', county_name: 'Adjuntas', state_code: 'PR' }] }));
   expect(noNri).toMatchObject({ in_us: true, country_code: 'PR', county: 'Adjuntas', county_fips: '72001', hazards: [] });
 
   // FCC's real answer for Saipan: the water table has its own row for MP (81.5%, below the 90% line).
-  const saipan = await fetchArea(15.19, 145.75, fakeUpstream([{ county_fips: '69110', county_name: 'data unavailable', state_code: 'MP' }], { features: [] }));
+  const saipan = await fetchArea(15.19, 145.75, fakeUpstream({ fcc: [{ county_fips: '69110', county_name: 'data unavailable', state_code: 'MP' }] }));
   expect(saipan).toMatchObject({ in_us: true, country_code: 'MP', county: null, state: 'MP' });
 
   const ocean = (async (input: string | URL | Request) =>
     ok(String(input).includes('fcc') ? { results: [] } : { features: [] })) as typeof fetch;
   expect(await fetchArea(0, -30, ocean)).toMatchObject({ in_us: false, country_code: null });
 
-  const oddFips = await fetchArea(1, 1, fakeUpstream([{ county_fips: "06077' OR 1=1" }]));
+  const oddFips = await fetchArea(1, 1, fakeUpstream({ fcc: [{ county_fips: "06077' OR 1=1" }] }));
   expect(oddFips.in_us).toBe(false);
 });
 
@@ -273,7 +314,7 @@ test('places: falls back to the Overpass mirror, and names both servers when bot
   const calls: string[] = [];
   const mirrorUp = (async (input: string | URL | Request) => {
     const url = String(input);
-    if (!url.includes('geo.fcc.gov')) calls.push(new URL(url).host); // the CMS hospital lookup, not part of the Overpass order
+    if (!/geo\.fcc\.gov|services\.arcgis\.com/.test(url)) calls.push(new URL(url).host); // the CMS hospital lookup, not part of the Overpass order
     if (url.includes('overpass-api.de')) return new Response('Not Acceptable', { status: 406 });
     if (url.includes('maps.mail.ru')) return ok({ elements: [pharmacy] });
     return ok({ features: [] });
@@ -357,7 +398,7 @@ test('places: CMS emergency-room hospitals fill in hospital numbers', async () =
   const up = (async (input: string | URL | Request) => {
     const url = String(input);
     seen.push(url);
-    if (url.includes('geo.fcc.gov')) return ok({ results: [{ county_name: 'San Joaquin County', state_code: 'CA' }] });
+    if (url.includes('services.arcgis.com')) return ok({ features: [{ attributes: SAN_JOAQUIN }] });
     if (url.includes('data.cms.gov')) return ok(cms);
     return fakePlaces(overpass)(input);
   }) as typeof fetch;
@@ -366,7 +407,7 @@ test('places: CMS emergency-room hospitals fill in hospital numbers', async () =
   expect(r.er_hospitals).toEqual([{ name: 'SUTTER TRACY COMMUNITY HOSPITAL', address: '1420 N TRACY BLVD', city: 'TRACY', phone: '(209) 835-1500' }]);
   expect(r.places[0]).toMatchObject({ phone: '(209) 835-1500', phone_source: 'cms' });
 
-  // fakePlaces has no FCC or CMS: places still load, and er_hospitals is null so the cache retries.
+  // fakePlaces has no county or CMS source: places still load, and er_hospitals is null so the cache retries.
   const down = await fetchPlaces(37.78, -121.54, fakePlaces(overpass));
   expect(down.places[0]).toMatchObject({ phone: null });
   expect(down.er_hospitals).toBeNull();
@@ -379,10 +420,10 @@ test('places: ERs in neighboring counties are included', async () => {
   const cmsCalls: string[] = [];
   const up = (async (input: string | URL | Request) => {
     const url = new URL(String(input));
-    if (url.host === 'geo.fcc.gov') {
-      const lat = Number(url.searchParams.get('lat')), lon = Number(url.searchParams.get('lon'));
+    if (url.host === 'services.arcgis.com') {
+      const [lon, lat] = url.searchParams.get('geometry')!.split(',').map(Number);
       if (lat > 39.3) throw new Error('down');
-      return ok({ results: [{ county_name: lon > -121.6 ? 'Yuba County' : lat < 39 ? 'Butte County' : 'Sutter County', state_code: 'CA' }] });
+      return ok({ features: [{ attributes: { ...SAN_JOAQUIN, COUNTY: lon > -121.6 ? 'Yuba' : lat < 39 ? 'Butte' : 'Sutter' } }] });
     }
     if (url.host === 'data.cms.gov') {
       const county = url.searchParams.get('conditions[0][value]')!;

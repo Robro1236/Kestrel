@@ -1,0 +1,34 @@
+# Checks the live app every day and fails when something is broken. GitHub emails a failed scheduled run
+# to the person who last changed the schedule below, so nobody has to remember to look.
+# Setup: Settings > Secrets and variables > Actions > Variables. Add the EXPO_PUBLIC_ values from .env (all public by design).
+name: Live health check
+on:
+  schedule:
+    - cron: '17 14 * * *' # 14:17 UTC, early morning in California; off the hour, when GitHub is less busy
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write # only for the last step
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_VAPID_KEY: ${{ vars.EXPO_PUBLIC_VAPID_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # The free public sources have bad minutes; only a problem that is still there two minutes later is worth an email.
+      - run: node scripts/smoke-lookup.mjs || (sleep 120 && node scripts/smoke-lookup.mjs)
+      # GitHub switches off schedules after 60 days without a commit; enabling the workflow again restarts that clock.
+      - if: always()
+        run: gh workflow enable health.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

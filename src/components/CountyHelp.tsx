@@ -1,5 +1,6 @@
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { t } from '../i18n';
 import { colors, fonts, ui } from '../theme';
 
 // San Joaquin County, CA (Mountain House, Tracy, Stockton). Links from sjready.org, the county OES site.
@@ -22,23 +23,23 @@ export function CountyHelp({ countyFips }: { countyFips?: string | null }) {
       <Text accessibilityRole="header" style={[ui.eyebrow, styles.label]}>San Joaquin County</Text>
 
       <View style={styles.section}>
-        <Text accessibilityRole="header" style={ui.cardTitle}>Get county emergency alerts</Text>
-        <Text style={styles.text}>SJReady sends evacuation orders and warnings by text, call or email. It's free.</Text>
-        <Link url={LINKS.alerts}>Sign up for SJReady alerts</Link>
+        <Text accessibilityRole="header" style={ui.cardTitle}>{t('Get county emergency alerts')}</Text>
+        <Text style={styles.text}>{t("SJReady sends evacuation orders and warnings by text, call or email. It's free.")}</Text>
+        <Link url={LINKS.alerts}>{t('Sign up for SJReady alerts')}</Link>
       </View>
 
       <View style={styles.section}>
-        <Text accessibilityRole="header" style={ui.cardTitle}>Know your evacuation zone</Text>
-        <Text style={styles.text}>Every address has a zone code, like SJC-001. Look yours up now, write it on your family plan card, and check the map for orders during an emergency.</Text>
-        <Link url={LINKS.zoneMap}>Find your zone on the county map</Link>
-        <Link url={LINKS.knowYourZone}>How zones work</Link>
+        <Text accessibilityRole="header" style={ui.cardTitle}>{t('Know your evacuation zone')}</Text>
+        <Text style={styles.text}>{t('Every address has a zone code, like SJC-001. Look yours up now, write it on your family plan card, and check the map for orders during an emergency.')}</Text>
+        <Link url={LINKS.zoneMap}>{t('Find your zone on the county map')}</Link>
+        <Link url={LINKS.knowYourZone}>{t('How zones work')}</Link>
       </View>
 
       <View style={styles.section}>
-        <Text accessibilityRole="header" style={ui.cardTitle}>Cooling centers</Text>
-        <Text style={styles.text}>During heat waves the county lists open cooling centers on SJReady.</Text>
+        <Text accessibilityRole="header" style={ui.cardTitle}>{t('Cooling centers')}</Text>
+        <Text style={styles.text}>{t('During heat waves the county lists open cooling centers on SJReady.')}</Text>
         <Link url={LINKS.sjReady}>sjready.org</Link>
-        <Text style={styles.source}>Source: San Joaquin County Office of Emergency Services. Links checked {COUNTY_LINKS_CHECKED}.</Text>
+        <Text style={styles.source}>{t('Source: San Joaquin County Office of Emergency Services. Links checked {date}.', { date: COUNTY_LINKS_CHECKED })}</Text>
       </View>
     </>
   );

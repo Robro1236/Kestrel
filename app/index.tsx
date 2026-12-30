@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
@@ -8,8 +7,10 @@ import { onHeaderScroll } from '../src/components/Header';
 import { Logo } from '../src/components/Logo';
 import { IconBadge } from '../src/components/Steps';
 import { Tap } from '../src/components/Tap';
+import { eraseDevice } from '../src/reset';
 import { load } from '../src/storage';
 import { preparedCount } from '../src/supabase';
+import { chooseLang, getLang, t } from '../src/i18n';
 import { colors, fonts, headerPad, ui, pageScroll } from '../src/theme';
 import { useAppFonts } from '../src/useAppFonts';
 
@@ -26,10 +27,7 @@ export const SHARE_TEXT = "I made our household's emergency plan with Kestrel: a
 let opened = false;
 
 // The demo link (?start) opens as a first visit: saved answers go, but the "counted once" mark stays so the count isn't inflated.
-export async function startOver() {
-  const keys = await AsyncStorage.getAllKeys();
-  await AsyncStorage.multiRemove(keys.filter((k) => k !== 'planRecorded'));
-}
+export const startOver = eraseDevice;
 
 export default function Home() {
   const router = useRouter();
@@ -39,8 +37,8 @@ export default function Home() {
   // Native and phone browsers open the share sheet; a desktop browser without one copies the text instead.
   const share = async () => {
     const web = Platform.OS === 'web' && typeof navigator !== 'undefined';
-    if (web && !navigator.share) return navigator.clipboard?.writeText(SHARE_TEXT).then(() => setCopied(true), () => {});
-    await Share.share({ message: SHARE_TEXT }).catch(() => {}); // closing the sheet is not an error
+    if (web && !navigator.share) return navigator.clipboard?.writeText(t(SHARE_TEXT)).then(() => setCopied(true), () => {});
+    await Share.share({ message: t(SHARE_TEXT) }).catch(() => {}); // closing the sheet is not an error
   };
   // This page can lay out before the fonts load; Android keeps the system-font measurements and clips the text. Re-lay out once they're in.
   const [fontsLoaded] = useAppFonts();
@@ -76,34 +74,38 @@ export default function Home() {
       <Text accessibilityRole="header" style={styles.title}>
         Kestrel
       </Text>
-      <Text style={styles.pitch}>Be ready for a disaster. Tell us where you live and who lives with you, and get your household's emergency plan.</Text>
+      <Text style={styles.pitch}>{t("Be ready for a disaster. Tell us where you live and who lives with you, and get your household's emergency plan.")}</Text>
       <View style={styles.actions}>
         <Tap accessibilityRole="button" style={styles.primary} onPress={() => router.replace('/setup')}>
-          <Text style={styles.primaryText}>Make my plan</Text>
+          <Text style={styles.primaryText}>{t('Make my plan')}</Text>
         </Tap>
-        <Text style={styles.note}>Free, about a minute, no account.</Text>
+        <Text style={styles.note}>{t('Free, about a minute, no account.')}</Text>
         {hasPlan ? (
           <Tap accessibilityRole="button" style={styles.secondary} onPress={() => router.replace('/plan')}>
-            <Text style={styles.secondaryText}>View my plan</Text>
+            <Text style={styles.secondaryText}>{t('View my plan')}</Text>
           </Tap>
         ) : null}
       </View>
       {count != null ? (
         <Text style={styles.count}>
-          {count.toLocaleString()} {count === 1 ? 'household' : 'households'} prepared
+          {t(count === 1 ? '{n} household prepared' : '{n} households prepared', { n: count.toLocaleString() })}
         </Text>
       ) : null}
-      <Tap accessibilityRole="button" accessibilityLabel={copied ? 'Link copied' : 'Share with a neighbor'} onPress={share} style={styles.share}>
+      <Tap accessibilityRole="button" accessibilityLabel={copied ? t('Link copied') : t('Share with a neighbor')} onPress={share} style={styles.share}>
         <Icon name="people" size={18} color={colors.primary} />
-        <Text style={styles.shareText}>{copied ? 'Link copied' : 'Share with a neighbor'}</Text>
+        <Text style={styles.shareText}>{copied ? t('Link copied') : t('Share with a neighbor')}</Text>
+      </Tap>
+      {/* Here too, not only in the menu: someone who can't read this page can't look for a setting. */}
+      <Tap accessibilityRole="button" onPress={() => chooseLang(getLang() === 'es' ? 'en' : 'es').catch((e) => console.warn('Could not change language', e))} style={styles.share}>
+        <Text style={styles.shareText}>{getLang() === 'es' ? 'View in English' : 'Ver en español'}</Text>
       </Tap>
       <View style={styles.points}>
         {POINTS.map(([icon, title, body]) => (
           <View key={title} style={[ui.card, styles.point]}>
             <IconBadge name={icon} />
             <View style={styles.pointText}>
-              <Text style={styles.pointTitle}>{title}</Text>
-              <Text style={styles.pointBody}>{body}</Text>
+              <Text style={styles.pointTitle}>{t(title)}</Text>
+              <Text style={styles.pointBody}>{t(body)}</Text>
             </View>
           </View>
         ))}

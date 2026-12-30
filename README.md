@@ -72,6 +72,7 @@ You'll see:
 - **"N households prepared"**: how many households have made a plan with Kestrel.
 - **Share with a neighbor**: sends the Kestrel link to someone else. On a phone it opens your share menu (Messages, WhatsApp, email…). On a computer it copies the link so you can paste it.
 - Three cards that explain what you'll get: *A kit sized to your home*, *What could hit your area*, and *Ready when the network is down*.
+- **Ver en español** switches the whole app to Spanish. **View in English** switches it back.
 - **View my plan** shows up only if you already made a plan on this device. Tap it to go straight back to your plan.
 
 - **Tap "Make my plan".**
@@ -122,12 +123,13 @@ This is the main screen. From top to bottom:
    - **"All clear"** means there are no warnings for your area right now.
    - If there is a warning, it's shown here, with **Read the full warnings on weather.gov**.
    - Outside the US it says *"Live warnings are only available in the US for now."*
-6. Some cards only appear **when there is a problem**, so if you don't see them, that's good news:
+6. **Notify me of severe weather warnings** (US only, and only in browsers that support it): tap it to get a notification when there is a warning for your area, even when Kestrel is closed. On an iPhone, add Kestrel to your Home Screen first. These can arrive late or not at all, so keep your phone's own emergency alerts on too.
+7. Some cards only appear **when there is a problem**, so if you don't see them, that's good news:
    - **Air quality**: when the air is unhealthy (smoke, smog).
    - **Water safety / Your water system**: when there's a problem with your water.
    - **County help**: when your county has active alerts.
-7. **SUPPLY KIT**: your packing and shopping list (explained next).
-8. **Extra advice**: helpful tips (explained below).
+8. **SUPPLY KIT**: your packing and shopping list (explained next). It starts with **Do this next**: one free thing you may already have at home, and one thing for your next shopping trip. Check them off and it moves on to the next ones.
+9. **Extra advice**: helpful tips (explained below).
 
 ---
 
@@ -186,9 +188,10 @@ Tapping the **Kestrel** logo at the top left always takes you back to your plan.
 | **County alerts** | Local links for **San Joaquin County, CA** only (it only shows up there). |
 | **Disaster history** | Past federal disasters in your county. |
 | **Family plan card** | Your family's contacts, medical info and meeting places. |
+| **Settings → Español / English** | Changes the language. |
 | **Settings → Reset this device** | Erases everything Kestrel saved on this phone. |
 
-At the bottom of the menu: *"Everything is saved on this device only. Data from FEMA, NWS, EPA, Open-Meteo and Ready.gov."*
+At the bottom of the menu: *"Your household and plan are saved on this device only. Data from FEMA, NWS, EPA, Open-Meteo and Ready.gov."*
 
 ### What's happening?
 
@@ -255,7 +258,7 @@ Fill it in **together as a family**, then print it or share it so everyone has a
   - **Meeting place outside the neighborhood**: for example a library or a friend's house (if you can't get home).
 - **Who to call:** an **out-of-area contact**, someone in another town everyone checks in with. Calls to far-away numbers often get through when local lines are busy.
 - **Pets** (if you have any): names, microchip numbers, the vet's phone, a pet-friendly place to stay, and **Add photo** (a photo of you *with* your pet helps prove it's yours).
-- **Home:** where your water valve, gas meter and electric panel are; your home or renters insurance; and your evacuation zone.
+- **Your home:** where your water valve, gas meter and electric panel are; your home or renters insurance; and your evacuation zone.
 - **Buttons at the bottom:**
   - **Print**: prints everyone on one card. Put a copy on the fridge, in your car and in your kit.
   - **Email the card**: on a phone, opens your share menu with the printable card attached as a file (`family-emergency-plan.html`). Pick Mail, type an address, and send. On a computer, it opens your email app with the plan written in the email.
@@ -275,6 +278,7 @@ Tap **Reset this device**, then tap again when it says **"Tap again to erase"**.
 - **Private.** No account, no sign-up, no name or email asked for.
   - **Stays on your phone only:** who lives with you, your checklist, and everything on your family plan card (names, phones, medical info, photos).
   - **Sent to our server:** your location (or the ZIP code or city you typed), only so Kestrel can look up the hazards, weather warnings, water system and nearby places for that spot. Nothing else about you (no name, no household, no account) is sent with it.
+  - **Only if you turn on severe weather notifications:** the codes of your county and weather zone, and this browser's notification address, so the server knows whom to notify. Turning them off, or **Reset this device**, deletes both.
   - **Counted:** making a plan adds 1 to the "households prepared" number. Only the number goes up; nothing about you is sent with it.
 - **Where it works:** the kit, water advice and nearby help work **anywhere in the world**. Local hazards, weather warnings and the water system record are **US only**.
 - **Sources:** FEMA National Risk Index, National Weather Service, EPA drinking-water records, CMS hospital list, Ready.gov, OpenStreetMap and Open-Meteo.
@@ -347,8 +351,14 @@ The quality bar is in [CONSTRAINTS.md](CONSTRAINTS.md).
 - `npm run check:full`: the above, plus dependency audit, web build and bundle-size budget
 - `npm run smoke`: live checks against the deployed Supabase project
 - `npm run load`: 50 concurrent users against the deployed project
+- [Live health check](.github/workflows/health.yml): runs the smoke checks every day on GitHub and emails the person who last edited its schedule when they fail. It needs the `EXPO_PUBLIC_` values from `.env` as repository variables (Settings > Secrets and variables > Actions > Variables) and starts once it is on `main`.
+
+### Text and Spanish
+
+Every sentence on screen goes through `t()` in `src/i18n.ts`, with its Spanish in `src/es.ts`. A test fails when a sentence has no Spanish. The safety steps follow the official Spanish pages of Ready.gov and the CDC. The rest was translated by AI and still needs a fluent speaker's review.
 
 ### Docs
 
 - [docs/SPEC.md](docs/SPEC.md): what we're building and the task plan
 - [docs/data-sources.md](docs/data-sources.md): every public data source, tested
+- [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md): how to turn on severe weather notifications

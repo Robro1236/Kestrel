@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 export type Household = {
   adults: number;
   seniors: number;
@@ -75,7 +77,7 @@ export const isAtLeastModerate = (rating: string) => AT_LEAST_MODERATE.has(ratin
 
 const peopleIn = (h: Household) => h.adults + h.seniors + h.children + h.infants;
 
-const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+const count = (n: number, unit: string) => t(`{n} ${unit}${n === 1 ? '' : 's'}`, { n });
 
 function hazardCheck(hazards: Hazard[]) {
   return (...types: string[]) =>
@@ -105,10 +107,10 @@ export function buildKit(h: Household, hazards: Hazard[]): KitItem[] {
     source: KitItem['source'] = 'Ready.gov',
   ) =>
     items.push({
-      id, label, reason, source, group: groupOf(id),
+      id, label: t(label), reason: t(reason), source, group: groupOf(id),
       ...(qty ? { qty } : {}),
       ...(TIPS.has(id) ? { tip: true as const } : {}),
-      ...(DETAILS[id] ? { details: DETAILS[id] } : {}),
+      ...(DETAILS[id] ? { details: t(DETAILS[id]) } : {}),
     });
 
   add(
@@ -117,7 +119,7 @@ export function buildKit(h: Household, hazards: Hazard[]): KitItem[] {
     `One gallon per person per day for 3 days${pets ? ', plus water for your pets' : ''}${heat ? ', plus extra for heat' : ''}.`,
     count(waterGallons(h, hazards), 'gallon'),
   );
-  add('food', 'Non-perishable food', 'Shops may be closed or out of stock.', `3 days for ${count(people, 'person').replace('persons', 'people')}`);
+  add('food', 'Non-perishable food', 'Shops may be closed or out of stock.', t(people === 1 ? '3 days for {n} person' : '3 days for {n} people', { n: people }));
   add('can-opener', 'Manual can opener', 'Canned food is no use without one when the power is out.');
   add('flashlight', 'Flashlight and spare batteries', 'Power cuts are common in every kind of emergency.');
   add('radio', 'Battery or hand-crank radio (NOAA weather)', 'Official updates still reach you when phones and internet are down.');
@@ -132,7 +134,7 @@ export function buildKit(h: Household, hazards: Hazard[]): KitItem[] {
   add('wrench', 'Wrench or pliers', 'To turn off utilities.');
 
   if (h.infants > 0) {
-    add('formula', 'Formula and bottles', 'Infants need their own food supply.', '3 days');
+    add('formula', 'Formula and bottles', 'Infants need their own food supply.', t('3 days'));
     add('diapers', 'Diapers', 'About 8 a day for each infant.', count(h.infants * 24, 'diaper'));
     add('wipes', 'Baby wipes', 'For changes when water is limited.');
     add('rash-cream', 'Diaper rash cream', 'Changes may be less frequent than usual.');
@@ -147,11 +149,11 @@ export function buildKit(h: Household, hazards: Hazard[]): KitItem[] {
     add('medical-power', 'Backup power for medical devices', 'Powered devices must keep running in a power cut.');
   }
   if (h.medication) {
-    add('medications', 'Medications', 'Pharmacies may be closed.', '7-day supply', 'Red Cross');
+    add('medications', 'Medications', 'Pharmacies may be closed.', t('7-day supply'), 'Red Cross');
     add('medication-list', 'List of medications and doses', 'So any doctor or pharmacist can help you.', undefined, 'Red Cross');
   }
   if (pets > 0) {
-    add('pet-food', 'Pet food', 'Shelters and shops may have none.', `3 days for ${count(pets, 'pet')}`);
+    add('pet-food', 'Pet food', 'Shelters and shops may have none.', t(pets === 1 ? '3 days for {n} pet' : '3 days for {n} pets', { n: pets }));
     add('pet-carrier', 'Leash or carrier', 'To move pets safely; many shelters require one.');
     add('pet-records', 'Pet medications and vet records', 'Shelters and boarding often ask for vaccination records.');
     add('pet-photo', 'Recent pet photo', 'To help find your pet if you get separated.');
@@ -183,7 +185,7 @@ export function buildKit(h: Household, hazards: Hazard[]): KitItem[] {
     add('hurricane-fuel', 'Fuel up the car', 'Gas stations close or run dry before a storm.');
   }
   if (risk('tornado')) {
-    add('tornado-helmet', 'Helmets', `Head injuries from debris are a common cause of tornado deaths.${h.infants ? ' Infants are not counted: helmets are not made for them.' : ''}`, wearers ? `${wearers}, one per person` : undefined);
+    add('tornado-helmet', 'Helmets', `Head injuries from debris are a common cause of tornado deaths.${h.infants ? ' Infants are not counted: helmets are not made for them.' : ''}`, wearers ? t('{n}, one per person', { n: wearers }) : undefined);
     add('tornado-room', 'Know your safe room', 'Lowest floor, no windows.');
   }
   if (risk('winter_weather', 'cold_wave', 'ice_storm')) {

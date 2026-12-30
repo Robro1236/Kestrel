@@ -10,10 +10,11 @@ import { PageHeader } from '../src/components/PageHeader';
 import { Step } from '../src/components/Steps';
 import { Tap } from '../src/components/Tap';
 import { localDay } from '../src/date';
-import { EMERGENCIES, pickFromAlerts, STEPS_CHECKED } from '../src/kit/emergencies';
+import { EMERGENCIES, pickFromAlerts, STEPS_CHECKED, STEPS_CHECKED_ES } from '../src/kit/emergencies';
 import { buildKit } from '../src/kit/rules';
 import { load, saveResult } from '../src/storage';
 import { useLocalArea } from '../src/useLocalArea';
+import { getLang, known, t } from '../src/i18n';
 import { colors, fonts, ui, pageScroll } from '../src/theme';
 import { distanceKm, type Category } from '../supabase/functions/lookup/places';
 
@@ -60,22 +61,23 @@ export default function NowScreen() {
   const got = grab.filter((i) => checked.includes(i.id)).length;
   const result = places ?? saved;
   const near = result?.places ?? [];
-  const calls = CALL.flatMap(([cat, label]) => {
+  const calls = CALL.flatMap(([cat, english]) => {
+    const label = t(english);
     // places come sorted by distance; take the nearest one with a number.
     // OSM tags clinics and medical offices as hospitals, so a hospital must have matched the official ER list (phone_source 'cms').
     const p = near.find((x) => x.category === cat && x.phone && (cat !== 'hospital' || x.phone_source === 'cms'));
-    if (p) return [{ label, name: p.name ?? label, phone: p.phone!, src: p.phone_source === 'cms' ? 'CMS hospital list' : 'OpenStreetMap' }];
+    if (p) return [{ label, name: p.name ?? label, phone: p.phone!, src: p.phone_source === 'cms' ? t('CMS hospital list') : 'OpenStreetMap' }];
     if (cat !== 'hospital') return [];
     // No nearby ER: one in the same county from the official list, same town first; outside the US, the nearest OSM hospital.
     const er = erByTown(result, a?.place.label)[0];
-    if (er) return [{ label, name: titleCase(er.name), phone: er.phone, src: 'CMS hospital list' }];
+    if (er) return [{ label, name: titleCase(er.name), phone: er.phone, src: t('CMS hospital list') }];
     const h = near.find((x) => x.category === cat && x.phone);
     return h ? [{ label, name: h.name ?? label, phone: h.phone!, src: 'OpenStreetMap' }] : [];
   });
 
   return (
     <ScrollView style={pageScroll} onScroll={onHeaderScroll} scrollEventThrottle={16} contentContainerStyle={ui.screen}>
-      <PageHeader title="What's happening?" place={a.place.label} />
+      <PageHeader title={t("What's happening?")} place={a.place.label} />
       <View style={styles.chips}>
         {EMERGENCIES.map((x) => (
           <Tap
@@ -85,70 +87,70 @@ export default function NowScreen() {
             onPress={() => setChosen(x.id)}
             style={[styles.chip, x.id === pickedId && styles.chipOn]}
           >
-            <Text style={[styles.chipText, x.id === pickedId && styles.chipTextOn]}>{x.label}</Text>
+            <Text style={[styles.chipText, x.id === pickedId && styles.chipTextOn]}>{t(x.label)}</Text>
           </Tap>
         ))}
       </View>
       {auto && pickedId === auto.emergency.id && a.warnings ? (
         <Text style={styles.why}>
-          Picked for you: the National Weather Service has an active {auto.alert.event} here (checked {localDay(a.warnings.fetched_at)}).
+          {t('Picked for you: the National Weather Service has an active {event} here (checked {date}).', { event: known(auto.alert.event), date: localDay(a.warnings.fetched_at) })}
         </Text>
       ) : !e ? (
-        <Text style={styles.why}>Pick what is happening to see what to do now.</Text>
+        <Text style={styles.why}>{t('Pick what is happening to see what to do now.')}</Text>
       ) : null}
 
       {e ? (
         <>
           <View style={ui.card}>
-            <Text accessibilityRole="header" style={ui.cardTitle}>Do this now</Text>
+            <Text accessibilityRole="header" style={ui.cardTitle}>{t('Do this now')}</Text>
             {e.steps.map((s, i) => (
               <Step key={s} n={i + 1}>
-                <Text style={styles.text}>{s}</Text>
+                <Text style={styles.text}>{t(s)}</Text>
               </Step>
             ))}
-            <Tap accessibilityRole="link" onPress={() => Linking.openURL(e.url)} style={styles.linkHit}>
-              <Text style={styles.source}>Source: Ready.gov, {e.page}, checked {STEPS_CHECKED}.</Text>
+            <Tap accessibilityRole="link" onPress={() => Linking.openURL(t(e.url))} style={styles.linkHit}>
+              <Text style={styles.source}>{t('Source: Ready.gov, {page}, checked {date}.', { page: t(e.page), date: getLang() === 'es' ? STEPS_CHECKED_ES : STEPS_CHECKED })}</Text>
             </Tap>
           </View>
 
           <View style={ui.card}>
             <View style={styles.titleRow}>
-              <Text accessibilityRole="header" style={ui.cardTitle}>Grab from your kit</Text>
-              <Text style={styles.count}>{got} of {grab.length} packed</Text>
+              <Text accessibilityRole="header" style={ui.cardTitle}>{t('Grab from your kit')}</Text>
+              <Text style={styles.count}>{t('{n} of {total} packed', { n: got, total: grab.length })}</Text>
             </View>
             {grab.map((i) => {
               const has = checked.includes(i.id);
               return (
-                <View key={i.id} style={styles.item} accessibilityLabel={`${i.label}, ${has ? 'packed' : 'not packed'}`}>
+                <View key={i.id} style={styles.item} accessibilityLabel={`${i.label}, ${has ? t('packed') : t('not packed')}`}>
                   <View style={[styles.box, has && styles.boxOn]}>{has ? <Icon name="check" size={14} color={colors.surface} /> : null}</View>
                   <Text style={[styles.text, styles.grow]}>{i.label}</Text>
-                  {has ? null : <Text style={styles.missing}>Not packed</Text>}
+                  {has ? null : <Text style={styles.missing}>{t('Not packed')}</Text>}
                 </View>
               );
             })}
           </View>
 
           <View style={ui.card}>
-            <Text accessibilityRole="header" style={ui.cardTitle}>Who to call</Text>
+            <Text accessibilityRole="header" style={ui.cardTitle}>{t('Who to call')}</Text>
             {a.inUs ? (
-              <Tap accessibilityRole="link" accessibilityLabel="Call 911" onPress={() => Linking.openURL('tel:911')} style={[styles.call, styles.call911]}>
-                <Text style={styles.call911Text}>Call 911</Text>
-                <Text style={styles.call911Sub}>Life in danger, fire, or crime</Text>
+              <Tap accessibilityRole="link" accessibilityLabel={t('Call 911')} onPress={() => Linking.openURL('tel:911')} style={[styles.call, styles.call911]}>
+                <Text style={styles.call911Text}>{t('Call 911')}</Text>
+                <Text style={styles.call911Sub}>{t('Life in danger, fire, or crime')}</Text>
               </Tap>
             ) : (
-              <Text style={styles.text}>For life-threatening danger, call your local emergency number.</Text>
+              <Text style={styles.text}>{t('For life-threatening danger, call your local emergency number.')}</Text>
             )}
             {calls.map((c) => (
-              <Tap key={c.label} accessibilityRole="link" accessibilityLabel={`Call ${c.name}, ${c.phone}`} onPress={() => Linking.openURL(telUrl(c.phone))} style={styles.call}>
+              <Tap key={c.label} accessibilityRole="link" accessibilityLabel={t('Call {name}, {phone}', { name: c.name, phone: c.phone })} onPress={() => Linking.openURL(telUrl(c.phone))} style={styles.call}>
                 <Text style={styles.callLabel}>{c.label} · {c.src}</Text>
                 <Text style={styles.text}>{c.name}, <Text style={styles.phone}>{c.phone}</Text></Text>
               </Tap>
             ))}
             <Text style={styles.source}>
-              {calls.length ? 'These are main office lines, not emergency dispatch.' : 'No nearby office numbers found.'}
+              {calls.length ? t('These are main office lines, not emergency dispatch.') : t('No nearby office numbers found.')}
             </Text>
             <Tap accessibilityRole="link" onPress={() => router.navigate('/help')} style={styles.linkHit}>
-              <Text style={styles.link}>All nearby help</Text>
+              <Text style={styles.link}>{t('All nearby help')}</Text>
             </Tap>
           </View>
         </>

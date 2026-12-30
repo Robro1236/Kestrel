@@ -13,13 +13,23 @@ The findings below were folded into `docs/SPEC.md` on 2026-11-14. Where the two 
 | Open-Meteo air quality | US AQI | works | yes | 0.8 s | none |
 | Open-Meteo elevation | boil time | works | yes | 0.4 s | none |
 | NWS alerts | warnings | works | yes | 0.4 s | none |
-| FCC Area API | county FIPS | works | yes | 1.0 s | none |
-| FEMA NRI (ArcGIS) | hazard ratings | works | yes | 0.2 s | **yes: no riverine-flood field** |
+| FCC Area API | county FIPS where NRI falls short | works, **9-11 s from Supabase (Dec 2026)** | yes | 1.0 s | **yes: now a fallback** |
+| FEMA NRI (ArcGIS) | county and hazard ratings | works | yes | 0.2 s | **yes: no riverine-flood field** |
 | Nominatim reverse | country outside US | works from a laptop, **fails from Supabase** | yes | 0.7 s | **yes: replaced by Photon in T3** |
 | Overpass | nearby places | works, **slow** | yes | 25–34 s | **yes: timeout and caching matter** |
 | FEMA open shelters | shelters | works | yes | 1.2 s | **yes: some rows have no coordinates** |
 | World Bank API (JMP data) | `jmp.json` | works | n/a (build time) | – | **yes: 66 countries missing** |
 | CDC water page | boil and bleach numbers | confirmed | n/a | – | **yes: bleach wording** |
+
+Added 2026-12-29, all read or probed that day:
+
+| Source | Used for | Notes |
+|---|---|---|
+| NWS `/points/{lat},{lon}` | the county, forecast and fire zone codes for notifications | one call when someone turns notifications on or moves |
+| NWS `/alerts/active?area=CA,NV` and `?zone=CAC077,CAZ160` | the notification server and the browser | both HTTP 200 with CORS `*`; every severe or extreme alert that day carried a VTEC code, which is how an update is told apart from a new warning |
+| ready.gov/es (one page per topic) | Spanish safety steps | not used for bleach: its water page says 16 drops, while the CDC says 8 |
+| CDC, "Cómo hacer que el agua sea segura en caso de emergencia" (Jan. 15, 2025) | Spanish water treatment steps | same numbers as the English page |
+| Ready.gov, low and no cost preparedness | the order of "Do this next" | |
 
 ## What the spike changed in the spec
 
@@ -111,14 +121,21 @@ Result under `features[0].attributes`:
 | ice storm | `ISTM_RISKR` |
 | drought | `DRGT_RISKR` |
 
-An unknown field name in `outFields` fails the whole query with HTTP 200 and `{"error": {"code": 400}}`, so check for `error` in the body. A queryable service exists, so no bundled county JSON is needed. `COUNTY` has no " County" suffix; take the display name from FCC.
+An unknown field name in `outFields` fails the whole query with HTTP 200 and `{"error": {"code": 400}}`, so check for `error` in the body. A queryable service exists, so no bundled county JSON is needed. `COUNTY` has no " County" suffix; join it with `COUNTYTYPE` (null for DC and Guam; "Carson City" is already whole).
+
+**Asked by point since 2026-12-29.** `geometry=<lon>,<lat>&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects` gives the county and the ratings in one ~0.3 s call, so the FCC is no longer needed for most points. Two gaps, both covered by the FCC in `county.ts`:
+- The map stops at the shore, so a pier or a beach rounded into the water returns nothing.
+- Connecticut uses its new planning regions (Hartford is `09110`), but OpenFEMA files disasters under the old counties (`09003`: 30 rows, `09110`: 0).
+
+### Esri world country outlines
+`GET https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/World_Countries_(Generalized)/FeatureServer/0/query` with the same point parameters and `outFields=ISO,AFF_ISO` → `ISO` (`"KE"`); `AFF_ISO` is `US` for US territories. ~0.3 s, no key. Leaves out small islands (Malé returns nothing), where Photon still answers.
 
 ### Nominatim reverse
 `GET https://nominatim.openstreetmap.org/reverse?lat=-1.29&lon=36.82&format=jsonv2&zoom=8` → `address.country_code` is lower case (`"ke"`).
 
 **Not used.** On 2026-11-14 the deployed `lookup` function got an error from Nominatim on every call (502 in under 3 s for Nairobi and Paris), while the same request worked from a laptop. The exact status code was not captured.
 
-### Photon reverse (replaces Nominatim)
+### Photon reverse (replaced Nominatim; now the fallback for small islands)
 `GET https://photon.komoot.io/reverse?lat=-1.29&lon=36.82&limit=1&radius=100` → `features[0].properties.countrycode` (`"KE"`, upper case). `features` is `[]` when nothing is within the radius (open ocean), which gives `country_code: null`. No key. Confirmed from the deployed function on 2026-11-14 (Nairobi → `KE`, Paris → `FR`).
 Usage policy: max 1 request per second and an identifying `User-Agent`. Call it only from the Edge Function, cached.
 

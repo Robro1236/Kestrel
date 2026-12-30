@@ -14,6 +14,8 @@ export type Emergency = {
 };
 
 export const STEPS_CHECKED = '2026-11-15';
+// The Spanish text of these steps and of hazardAdvice.ts comes from the same pages on ready.gov/es.
+export const STEPS_CHECKED_ES = '2026-12-29';
 
 // Listed in pick order: when several alerts are active, the first match wins (evacuation beats everything).
 export const EMERGENCIES: Emergency[] = [

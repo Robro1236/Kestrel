@@ -9,6 +9,7 @@ import { Icon } from '../src/components/Icon';
 import { Tap } from '../src/components/Tap';
 import { styles } from '../src/components/familyCardStyles';
 import type { Household } from '../src/kit/rules';
+import { getLang, t } from '../src/i18n';
 import { colors, pageScroll } from '../src/theme';
 import { load, save } from '../src/storage';
 
@@ -60,12 +61,12 @@ const GROUPS: [string, (keyof FamilyPlan)[]][] = [
   ['Health', ['medical', 'doctors', 'insurance']],
   ['School and work', ['schools']],
   ['Pets', ['pets']],
-  ['Home', ['shutoffs', 'homeInsurance', 'zone']],
+  ['Your home', ['shutoffs', 'homeInsurance', 'zone']],
 ];
 
 // "Dog", "Dog 2", "Cat": one photo slot per pet in the household.
 export function petSlots(h: Pick<Household, 'dogs' | 'cats' | 'otherPets'> | null): string[] {
-  const n = (kind: string, count: number) => Array.from({ length: count }, (_, i) => (i ? `${kind} ${i + 1}` : kind));
+  const n = (kind: string, count: number) => Array.from({ length: count }, (_, i) => (i ? `${t(kind)} ${i + 1}` : t(kind)));
   return [...n('Dog', h?.dogs ?? 0), ...n('Cat', h?.cats ?? 0), ...n('Pet', h?.otherPets ?? 0)];
 }
 
@@ -81,13 +82,13 @@ const hiddenWhenEmpty = (perPerson: boolean) => (perPerson ? PER_PERSON : ['home
 // "Adult", "Adult 2", "Child": one page per person in the household.
 export function memberSlots(h: Partial<Household> | null): { kind: Kind; label: string }[] {
   const kinds: [Kind, string, number][] = [['adult', 'Adult', h?.adults ?? 0], ['senior', 'Senior', h?.seniors ?? 0], ['child', 'Child', h?.children ?? 0], ['infant', 'Infant', h?.infants ?? 0]];
-  return kinds.flatMap(([kind, label, n]) => Array.from({ length: n }, (_, i) => ({ kind, label: i ? `${label} ${i + 1}` : label })));
+  return kinds.flatMap(([kind, label, n]) => Array.from({ length: n }, (_, i) => ({ kind, label: i ? `${t(label)} ${i + 1}` : t(label) })));
 }
 
 // A person's page as label/value rows, for printing and sharing.
 export type MemberPage = { name: string; rows: [string, string][]; photo?: string };
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many = `${one}s`) => t(`{n} ${n === 1 ? one : many}`, { n });
 
 // "2 adults, 1 infant, 1 dog" for the card's header.
 export function householdSummary(h: Household): string {
@@ -100,15 +101,15 @@ export function tailor(h: Household | null): { titles: Record<string, string>; h
   if (!h) return { titles: {}, hints: {} };
   const people = h.adults + h.seniors + h.children + h.infants;
   const hints: Partial<Record<keyof FamilyPlan, string>> = {};
-  if (people > 1) hints.contacts = `One per line: name and number for each of the ${people} people.`;
+  if (people > 1) hints.contacts = t('One per line: name and number for each of the {n} people.', { n: people });
   const medical = [
     h.medication ? 'Someone takes daily medicine: list each one and the dose.' : '',
     h.mobility ? 'Someone needs help to get around: note who helps them leave and any equipment they use.' : '',
     h.infants ? "The baby's formula, food and any medicine." : '',
-  ].filter(Boolean);
-  if (medical.length) hints.medical = `Allergies, medicines and doses, conditions, and medical devices. ${medical.join(' ')}`;
+  ].filter(Boolean).map((s) => t(s));
+  if (medical.length) hints.medical = `${t('Allergies, medicines and doses, conditions, and medical devices.')} ${medical.join(' ')}`;
   const kids = h.children + h.infants > 0;
-  if (!kids) hints.schools = 'Phone for each workplace, and where they take people in an emergency.';
+  if (!kids) hints.schools = t('Phone for each workplace, and where they take people in an emergency.');
   return { titles: kids ? {} : { 'School and work': 'Work' }, hints };
 }
 
@@ -123,9 +124,9 @@ async function pickPhoto(): Promise<string | null> {
 
 // Plain text of the filled-in fields, for sharing from a phone.
 export function planText(p: FamilyPlan, members: MemberPage[] = []): string {
-  const lines = FIELDS.filter((f) => p[f.key].trim()).map((f) => `${f.label}: ${p[f.key].trim()}`);
+  const lines = FIELDS.filter((f) => p[f.key].trim()).map((f) => `${t(f.label)}: ${p[f.key].trim()}`);
   const people = members.flatMap((m) => m.rows.filter(([, v]) => v.trim()).map(([l, v]) => `${m.name}, ${l.toLowerCase()}: ${v.trim()}`));
-  return ['Our family emergency plan', ...lines, ...people].join('\n');
+  return [t('Our family emergency plan'), ...lines, ...people].join('\n');
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -138,15 +139,15 @@ export function cardHtml(p: FamilyPlan, { pets = true, photos = [], members }: {
   const imgs = photos.filter(jpeg).map((u) => `<img src="${esc(u)}" alt="">`).join('');
   const row = (label: string, value: string) => `<dt>${esc(label)}</dt><dd>${esc(value.trim()).replace(/\n/g, '<br>')}</dd>`;
   const rows = FIELDS.filter((f) => (pets || f.key !== 'pets') && (!hiddenWhenEmpty(!!members).includes(f.key) || p[f.key].trim()))
-    .map((f) => `${row(f.label, p[f.key])}${f.key === 'pets' && imgs ? `<dd class="photos">${imgs}</dd>` : ''}`)
+    .map((f) => `${row(t(f.label), p[f.key])}${f.key === 'pets' && imgs ? `<dd class="photos">${imgs}</dd>` : ''}`)
     .join('');
   const people = (members ?? []).map((m) => `<h2>${esc(m.name)}</h2>${jpeg(m.photo) ? `<div class="photos"><img src="${esc(m.photo!)}" alt=""></div>` : ''}<dl>${m.rows.map(([l, v]) => row(l, v)).join('')}</dl>`).join('');
-  return `<!DOCTYPE html><html><head><title>Family emergency plan</title><style>
+  return `<!DOCTYPE html><html lang="${getLang()}"><head><title>${esc(t('Family emergency plan'))}</title><style>
 body{font:14px/1.45 system-ui,sans-serif;color:#0f172a;margin:32px}h1{font-size:22px;margin:0 0 16px}
 dt{font-weight:700;margin-top:14px}dd{margin:4px 0 0;min-height:22px;border-bottom:1px solid #94a3b8;padding-bottom:4px}
-p{color:#64748b;font-size:11px;margin-top:24px}.photos{border:0}h2{font-size:17px;margin:24px 0 0}.photos img{width:120px;height:120px;object-fit:cover;border-radius:8px;margin:6px 8px 0 0}</style></head><body><h1>Our family emergency plan</h1><dl>${rows}</dl>${people}
-<h2 style="font-size:15px;margin-top:20px">${esc(KEY_NUMBERS)}</h2>
-<p>Source: Ready.gov, Make a Plan and Pets; Poison Help, HRSA. Made with Kestrel.</p></body></html>`;
+p{color:#64748b;font-size:11px;margin-top:24px}.photos{border:0}h2{font-size:17px;margin:24px 0 0}.photos img{width:120px;height:120px;object-fit:cover;border-radius:8px;margin:6px 8px 0 0}</style></head><body><h1>${esc(t('Our family emergency plan'))}</h1><dl>${rows}</dl>${people}
+<h2 style="font-size:15px;margin-top:20px">${esc(t(KEY_NUMBERS))}</h2>
+<p>${esc(t('Source: Ready.gov, Make a Plan and Pets; Poison Help, HRSA. Made with Kestrel.'))}</p></body></html>`;
 }
 
 // The app scrolls inside a fixed-height view, so window.print() would print one clipped screen. Print a plain copy from a hidden frame.
@@ -194,11 +195,11 @@ export default function Family() {
   const perPerson = people.length > 0;
   const member = (i: number): Member => ({ ...EMPTY_MEMBER, ...members[i] });
   const nameOf = (i: number) => member(i).name.trim() || people[i].label;
-  const schoolLabel = (k: Kind) => (k === 'child' ? 'School' : k === 'infant' ? 'Childcare' : titles['School and work'] ?? 'School and work');
+  const schoolLabel = (k: Kind) => t(k === 'child' ? 'School' : k === 'infant' ? 'Childcare' : titles['School and work'] ?? 'School and work');
   // A baby has no phone of their own.
   const pages: MemberPage[] = people.map((pp, i) => ({ name: nameOf(i), rows: [
-    ...(pp.kind === 'infant' ? [] : [['Phone', member(i).phone] as [string, string]]), ['Medical needs', member(i).medical], ['Doctors and pharmacy', member(i).doctors],
-    ['Health insurance', member(i).insurance], [schoolLabel(pp.kind), member(i).school],
+    ...(pp.kind === 'infant' ? [] : [[t('Phone'), member(i).phone] as [string, string]]), [t('Medical needs'), member(i).medical], [t('Doctors and pharmacy'), member(i).doctors],
+    [t('Health insurance'), member(i).insurance], [schoolLabel(pp.kind), member(i).school],
   ], photo: member(i).photo }));
   const setMember = (key: keyof Member, value: string) =>
     setMembers((ms) => {
@@ -223,7 +224,7 @@ export default function Family() {
       const uri = await pickPhoto();
       if (uri) setPhoto(i, uri);
     } catch {
-      setPhotoError("Couldn't add that photo. Try another one.");
+      setPhotoError(t("Couldn't add that photo. Try another one."));
     }
   };
   const [memberPhotoError, setMemberPhotoError] = useState(false);
@@ -238,13 +239,13 @@ export default function Family() {
   };
 
   const print = () =>
-    Platform.OS === 'web' ? printWeb(cardHtml(plan, { pets: hasPets, photos, members: perPerson ? pages : undefined })) : Share.share({ message: `${planText(plan, pages)}\n${KEY_NUMBERS}` });
+    Platform.OS === 'web' ? printWeb(cardHtml(plan, { pets: hasPets, photos, members: perPerson ? pages : undefined })) : Share.share({ message: `${planText(plan, pages)}\n${t(KEY_NUMBERS)}` });
 
   // The person picks who gets it in their own mail app.
   // On web, Linking opens mailto in a new tab that phone browsers close at once; same-tab navigation hands it to the mail app.
   const email = () => {
-    const subject = 'Our family emergency plan';
-    const body = `${planText(plan, pages)}\n${KEY_NUMBERS}`;
+    const subject = t('Our family emergency plan');
+    const body = `${planText(plan, pages)}\n${t(KEY_NUMBERS)}`;
     // mailto can't carry attachments; phone browsers can share the printable card as a file, and Mail attaches it.
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && typeof File !== 'undefined') {
       const card = new File([cardHtml(plan, { pets: hasPets, photos, members: perPerson ? pages : undefined })], 'family-emergency-plan.html', { type: 'text/html' });
@@ -260,19 +261,19 @@ export default function Family() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'android' ? 'height' : undefined} enabled={Platform.OS === 'android'}>
     <ScrollView style={pageScroll} onScroll={onHeaderScroll} scrollEventThrottle={16} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <View style={styles.card}>
-        <Text accessibilityRole="header" style={styles.title}>Family plan card</Text>
-        <Text style={styles.note}>Fill it in together, then print it or share it so everyone has a copy. It is saved on this device only.</Text>
-        <Text style={styles.label}>{KEY_NUMBERS}</Text>
-        <Text style={styles.note}>{household ? `Made for your household: ${householdSummary(household)}.` : 'Set up your household and this card fits who lives with you.'}</Text>
+        <Text accessibilityRole="header" style={styles.title}>{t('Family plan card')}</Text>
+        <Text style={styles.note}>{t('Fill it in together, then print it or share it so everyone has a copy. It is saved on this device only.')}</Text>
+        <Text style={styles.label}>{t(KEY_NUMBERS)}</Text>
+        <Text style={styles.note}>{household ? t('Made for your household: {who}.', { who: householdSummary(household) }) : t('Set up your household and this card fits who lives with you.')}</Text>
         <Tap accessibilityRole="link" onPress={() => router.push('/setup')} style={styles.linkHit}>
-          <Text style={styles.link}>{household ? 'Edit household' : 'Set up household'}</Text>
+          <Text style={styles.link}>{household ? t('Edit household') : t('Set up household')}</Text>
         </Tap>
       </View>
 
       {perPerson && people[who] ? (
         <View style={styles.card}>
-          <Text accessibilityRole="header" style={styles.groupTitle}>Each person</Text>
-          <Text style={styles.hint}>A page for each person in your household. Tap a name to switch. Print puts everyone on one card.</Text>
+          <Text accessibilityRole="header" style={styles.groupTitle}>{t('Each person')}</Text>
+          <Text style={styles.hint}>{t('A page for each person in your household. Tap a name to switch. Print puts everyone on one card.')}</Text>
           <View style={styles.chips}>
             {people.map((pp, i) => (
               <Tap key={pp.label} accessibilityRole="tab" aria-selected={i === who} onPress={() => setWho(i)} style={[styles.chip, i === who && styles.chipOn]}>
@@ -281,12 +282,12 @@ export default function Family() {
             ))}
           </View>
           {([
-            ['name', 'Name', 'e.g. Dad, or their first name.', false],
-            ['phone', 'Phone', 'Their cell phone, if they have one.', false, true],
-            ['medical', 'Medical needs', hints.medical ?? 'Allergies, medicines and doses, conditions, and medical devices.', true],
-            ['doctors', 'Doctors and pharmacy', 'Name and phone for each.', true],
-            ['insurance', 'Health insurance', 'Company, policy number and phone.', true],
-            ['school', schoolLabel(people[who].kind), 'Phone, and where they take people in an emergency.', true],
+            ['name', t('Name'), t('e.g. Dad, or their first name.'), false],
+            ['phone', t('Phone'), t('Their cell phone, if they have one.'), false, true],
+            ['medical', t('Medical needs'), hints.medical ?? t('Allergies, medicines and doses, conditions, and medical devices.'), true],
+            ['doctors', t('Doctors and pharmacy'), t('Name and phone for each.'), true],
+            ['insurance', t('Health insurance'), t('Company, policy number and phone.'), true],
+            ['school', schoolLabel(people[who].kind), t('Phone, and where they take people in an emergency.'), true],
           ] as [keyof Member, string, string, boolean, boolean?][]).filter(([key]) => key !== 'phone' || people[who].kind !== 'infant').map(([key, label, hint, multiline, phone]) => (
             <View key={key} style={styles.field}>
               <Text style={styles.label}>{label}</Text>
@@ -302,30 +303,30 @@ export default function Family() {
             </View>
           ))}
           <View style={styles.field}>
-            <Text style={styles.label}>Photo</Text>
-            <Text style={styles.hint}>A recent photo, in case you get separated.</Text>
+            <Text style={styles.label}>{t('Photo')}</Text>
+            <Text style={styles.hint}>{t('A recent photo, in case you get separated.')}</Text>
             <View style={styles.photos}>
               {member(who).photo ? (
                 <View>
-                  <Image source={{ uri: member(who).photo }} style={styles.photo} accessibilityLabel={`Photo, ${people[who].label}`} />
-                  <Tap accessibilityRole="button" accessibilityLabel={`Remove photo, ${people[who].label}`} onPress={() => setMember('photo', '')} style={styles.removePhoto}>
+                  <Image source={{ uri: member(who).photo }} style={styles.photo} accessibilityLabel={`${t('Photo')}, ${people[who].label}`} />
+                  <Tap accessibilityRole="button" accessibilityLabel={`${t('Remove photo')}, ${people[who].label}`} onPress={() => setMember('photo', '')} style={styles.removePhoto}>
                     <View style={styles.removeDot}>
                       <Icon name="close" size={14} color={colors.surface} />
                     </View>
                   </Tap>
                 </View>
               ) : (
-                <Tap accessibilityRole="button" accessibilityLabel={`Add a photo, ${people[who].label}`} onPress={addMemberPhoto} style={[styles.photo, styles.addPhoto]}>
+                <Tap accessibilityRole="button" accessibilityLabel={`${t('Add a photo')}, ${people[who].label}`} onPress={addMemberPhoto} style={[styles.photo, styles.addPhoto]}>
                   <Icon name="plus" size={22} color={colors.primary} />
-                  <Text style={styles.addPhotoText}>Add photo</Text>
+                  <Text style={styles.addPhotoText}>{t('Add photo')}</Text>
                 </Tap>
               )}
             </View>
-            {memberPhotoError ? <Text style={styles.error}>Couldn't add that photo. Try another one.</Text> : null}
+            {memberPhotoError ? <Text style={styles.error}>{t("Couldn't add that photo. Try another one.")}</Text> : null}
           </View>
           {who < people.length - 1 ? (
             <Tap accessibilityRole="button" onPress={() => setWho(who + 1)} style={styles.next}>
-              <Text style={styles.nextText}>Next: {nameOf(who + 1)}</Text>
+              <Text style={styles.nextText}>{t('Next: {name}', { name: nameOf(who + 1) })}</Text>
               <Icon name="chevronRight" size={18} color={colors.primary} />
             </Tap>
           ) : null}
@@ -334,13 +335,13 @@ export default function Family() {
 
       {GROUPS.filter(([title, keys]) => (title === 'Pets' ? hasPets : shown(keys).length > 0)).map(([title, keys]) => (
         <View key={title} style={styles.card}>
-          <Text accessibilityRole="header" style={styles.groupTitle}>{titles[title] ?? title}</Text>
+          <Text accessibilityRole="header" style={styles.groupTitle}>{t(titles[title] ?? title)}</Text>
           {shown(keys).map((f) => (
             <View key={f.key} style={styles.field}>
-              <Text style={styles.label} nativeID={`label-${f.key}`}>{f.label}</Text>
-              {hints[f.key] ?? f.hint ? <Text style={styles.hint}>{hints[f.key] ?? f.hint}</Text> : null}
+              <Text style={styles.label} nativeID={`label-${f.key}`}>{t(f.label)}</Text>
+              {hints[f.key] || f.hint ? <Text style={styles.hint}>{hints[f.key] ?? t(f.hint!)}</Text> : null}
               <TextInput
-                accessibilityLabel={f.label}
+                accessibilityLabel={t(f.label)}
                 aria-labelledby={`label-${f.key}`}
                 style={[styles.input, f.multiline && styles.multiline]}
                 value={plan[f.key]}
@@ -352,24 +353,24 @@ export default function Family() {
           ))}
           {title === 'Pets' ? (
             <View style={styles.field}>
-              <Text style={styles.label}>Photos</Text>
-              <Text style={styles.hint}>A recent photo of each pet, ideally with you in it, helps prove they're yours and helps others find them if you get separated.</Text>
+              <Text style={styles.label}>{t('Photos')}</Text>
+              <Text style={styles.hint}>{t("A recent photo of each pet, ideally with you in it, helps prove they're yours and helps others find them if you get separated.")}</Text>
               <View style={styles.photos}>
-                {(slots.length ? slots : ['Pet']).map((name, i) => (
+                {(slots.length ? slots : [t('Pet')]).map((name, i) => (
                   <View key={name} style={styles.photoSlot}>
                     {photos[i] ? (
                       <View>
-                        <Image source={{ uri: photos[i] }} style={styles.photo} accessibilityLabel={`Photo of ${name.toLowerCase()}`} />
-                        <Tap accessibilityRole="button" accessibilityLabel={`Remove photo of ${name.toLowerCase()}`} onPress={() => setPhoto(i, '')} style={styles.removePhoto}>
+                        <Image source={{ uri: photos[i] }} style={styles.photo} accessibilityLabel={t('Photo of {name}', { name: name.toLowerCase() })} />
+                        <Tap accessibilityRole="button" accessibilityLabel={t('Remove photo of {name}', { name: name.toLowerCase() })} onPress={() => setPhoto(i, '')} style={styles.removePhoto}>
                           <View style={styles.removeDot}>
                             <Icon name="close" size={14} color={colors.surface} />
                           </View>
                         </Tap>
                       </View>
                     ) : (
-                      <Tap accessibilityRole="button" accessibilityLabel={`Add a photo of ${name.toLowerCase()}`} onPress={() => addPhoto(i)} style={[styles.photo, styles.addPhoto]}>
+                      <Tap accessibilityRole="button" accessibilityLabel={t('Add a photo of {name}', { name: name.toLowerCase() })} onPress={() => addPhoto(i)} style={[styles.photo, styles.addPhoto]}>
                         <Icon name="plus" size={22} color={colors.primary} />
-                        <Text style={styles.addPhotoText}>Add photo</Text>
+                        <Text style={styles.addPhotoText}>{t('Add photo')}</Text>
                       </Tap>
                     )}
                     <Text style={styles.photoName}>{name}</Text>
@@ -384,24 +385,24 @@ export default function Family() {
 
       {!hasPets ? (
         <View style={styles.card}>
-          <Text accessibilityRole="header" style={styles.groupTitle}>Pets</Text>
-          <Text style={styles.note}>No pets in your household. Add them and you get a section for their details and photos.</Text>
+          <Text accessibilityRole="header" style={styles.groupTitle}>{t('Pets')}</Text>
+          <Text style={styles.note}>{t('No pets in your household. Add them and you get a section for their details and photos.')}</Text>
           <Tap accessibilityRole="link" onPress={() => router.push('/setup')} style={styles.linkHit}>
-            <Text style={styles.link}>Add pets</Text>
+            <Text style={styles.link}>{t('Add pets')}</Text>
           </Tap>
         </View>
       ) : null}
 
       <Tap accessibilityRole="button" style={styles.primary} onPress={print}>
-        <Text style={styles.primaryText}>{Platform.OS === 'web' ? 'Print' : 'Share'}</Text>
+        <Text style={styles.primaryText}>{Platform.OS === 'web' ? t('Print') : t('Share')}</Text>
       </Tap>
       <Tap accessibilityRole="button" style={[styles.next, { marginTop: 12 }]} onPress={email}>
-        <Text style={styles.nextText}>Email the card</Text>
+        <Text style={styles.nextText}>{t('Email the card')}</Text>
       </Tap>
       <Tap accessibilityRole="link" onPress={() => router.dismissTo('/plan')} style={styles.linkHit}>
-        <Text style={styles.link}>Back to your plan</Text>
+        <Text style={styles.link}>{t('Back to your plan')}</Text>
       </Tap>
-      <Text style={styles.source}>Source: Ready.gov, Make a Plan and Pets.</Text>
+      <Text style={styles.source}>{t('Source: Ready.gov, Make a Plan and Pets.')}</Text>
     </ScrollView>
     </KeyboardAvoidingView>
   );

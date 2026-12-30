@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Tap } from './Tap';
+import { rich, t } from '../i18n';
 import { colors, fonts, ui } from '../theme';
 
 import { fetchJson } from '../data/airQuality';
@@ -113,7 +114,7 @@ export function NearbyHelp({ lat, lon, inUs, county, label, saved, onResult }: P
     // onResult is left out on purpose: a new callback each render must not refetch.
   }, [lat, lon, attempt]);
 
-  const countyText = county ? `${county} emergency services` : 'your county emergency services';
+  const countyText = county ? t('{county} emergency services', { county }) : t('your county emergency services');
 
   const cats = Object.keys(CATEGORY_LABELS) as Category[];
   const byCat = (c: Category) => {
@@ -129,41 +130,41 @@ export function NearbyHelp({ lat, lon, inUs, county, label, saved, onResult }: P
       {state === 'loading' && !result ? (
         <View style={[styles.section, styles.row]}>
           <ActivityIndicator />
-          <Text style={styles.text}>Finding nearby help…</Text>
+          <Text style={styles.text}>{t('Finding nearby help…')}</Text>
         </View>
       ) : null}
       {state === 'failed' ? (
         <View style={styles.section}>
           <Text style={styles.note}>
-            Couldn't load nearby places right now.{result ? ` Showing what we found on ${localDay(result.fetched_at)}.` : ''}
+            {t("Couldn't load nearby places right now.")}{result ? ` ${t('Showing what we found on {date}.', { date: localDay(result.fetched_at) })}` : ''}
           </Text>
           <Tap accessibilityRole="button" onPress={() => setAttempt((n) => n + 1)} style={styles.linkHit}>
-            <Text style={styles.link}>Try again</Text>
+            <Text style={styles.link}>{t('Try again')}</Text>
           </Tap>
         </View>
       ) : null}
 
       {cats.filter((c) => byCat(c).length).map((c) => (
         <View key={c} style={styles.section}>
-          <Text accessibilityRole="header" style={ui.cardTitle}>{CATEGORY_LABELS[c]}</Text>
+          <Text accessibilityRole="header" style={ui.cardTitle}>{t(CATEGORY_LABELS[c])}</Text>
           {EMERGENCY.includes(c) && byCat(c).some((p) => p.phone) ? (
             <Text style={styles.note}>
-              In an emergency call {inUs ? '911' : 'your local emergency number'}. These are office lines.
+              {inUs ? t('In an emergency call 911. These are office lines.') : t('In an emergency call your local emergency number. These are office lines.')}
             </Text>
           ) : null}
           {byCat(c).map((p, i) => (
             <View key={i} style={styles.row}>
               <Text style={styles.name}>
-                {p.name ?? CATEGORY_LABELS[c]} · {dist(p.distance_km)}
+                {p.name ?? t(CATEGORY_LABELS[c])} · {dist(p.distance_km)}
               </Text>
-              {c === 'hospital' && p.phone_source !== 'cms' && OFFICES.test(p.name ?? '') ? <Text style={styles.note}>Not an emergency room.</Text> : null}
+              {c === 'hospital' && p.phone_source !== 'cms' && OFFICES.test(p.name ?? '') ? <Text style={styles.note}>{t('Not an emergency room.')}</Text> : null}
               {p.phone ? (
-                <Link url={telUrl(p.phone)} label={`Call ${p.name ?? CATEGORY_LABELS[c]}, ${p.phone}`}>
+                <Link url={telUrl(p.phone)} label={t('Call {name}, {phone}', { name: p.name ?? t(CATEGORY_LABELS[c]), phone: p.phone })}>
                   {p.phone}
                 </Link>
               ) : null}
-              <Link url={directions(p.lat, p.lon)} label={`Directions to ${p.name ?? CATEGORY_LABELS[c]}`}>
-                Directions
+              <Link url={directions(p.lat, p.lon)} label={t('Directions to {name}', { name: p.name ?? t(CATEGORY_LABELS[c]) })}>
+                {t('Directions')}
               </Link>
             </View>
           ))}
@@ -174,76 +175,76 @@ export function NearbyHelp({ lat, lon, inUs, county, label, saved, onResult }: P
         <>
           {erByTown(result, label).length ? (
             <View style={styles.section}>
-              <Text accessibilityRole="header" style={ui.cardTitle}>Emergency rooms in and near {county ?? 'your county'}</Text>
-              <Text style={styles.note}>Main hospital lines. In an emergency call 911.</Text>
+              <Text accessibilityRole="header" style={ui.cardTitle}>{t('Emergency rooms in and near {county}', { county: county ?? t('your county') })}</Text>
+              <Text style={styles.note}>{t('Main hospital lines. In an emergency call 911.')}</Text>
               {erByTown(result, label).slice(0, 5).map((h) => (
                 <View key={h.name} style={styles.row}>
                   <Text style={styles.name}>{titleCase(h.name)}, {titleCase(h.city)}</Text>
-                  <Link url={telUrl(h.phone)} label={`Call ${titleCase(h.name)}, ${h.phone}`}>{h.phone}</Link>
+                  <Link url={telUrl(h.phone)} label={t('Call {name}, {phone}', { name: titleCase(h.name), phone: h.phone })}>{h.phone}</Link>
                 </View>
               ))}
-              <Text style={styles.source}>Source: CMS Hospital General Information (Medicare-certified hospitals), fetched {localDay(result!.fetched_at)}.</Text>
+              <Text style={styles.source}>{t('Source: CMS Hospital General Information (Medicare-certified hospitals), fetched {date}.', { date: localDay(result!.fetched_at) })}</Text>
             </View>
           ) : null}
           <View style={styles.section}>
-            <Text accessibilityRole="header" style={ui.cardTitle}>Shelters</Text>
-            <Text style={styles.note}>Open during active disasters only.</Text>
-            {result && !result.shelters ? <Text style={styles.note}>Couldn't reach FEMA's shelter list right now.</Text> : null}
+            <Text accessibilityRole="header" style={ui.cardTitle}>{t('Shelters')}</Text>
+            <Text style={styles.note}>{t('Open during active disasters only.')}</Text>
+            {result && !result.shelters ? <Text style={styles.note}>{t("Couldn't reach FEMA's shelter list right now.")}</Text> : null}
             {result?.shelters?.map((s, i) => (
               <View key={i} style={styles.row}>
                 <Text style={styles.name}>
-                  {s.name ?? 'Shelter'}
+                  {s.name ?? t('Shelter')}
                   {s.address ? `, ${s.address}` : ''} · {dist(s.distance_km)}
                 </Text>
-                <Link url={directions(s.lat, s.lon)} label={`Directions to ${s.name ?? 'shelter'}`}>
-                  Directions
+                <Link url={directions(s.lat, s.lon)} label={t('Directions to {name}', { name: s.name ?? t('Shelter') })}>
+                  {t('Directions')}
                 </Link>
               </View>
             ))}
-            <Link url={LINKS.redCrossShelters}>Red Cross: find an open shelter</Link>
+            <Link url={LINKS.redCrossShelters}>{t('Red Cross: find an open shelter')}</Link>
             {result?.shelters ? (
               <Text style={styles.source}>
-                Source: FEMA open shelters, fetched {localDay(result.fetched_at)}.
-                {result.stale ? ' The live source is down; these shelters may have closed since.' : ''}
+                {t('Source: FEMA open shelters, fetched {date}.', { date: localDay(result.fetched_at) })}
+                {result.stale ? ` ${t('The live source is down; these shelters may have closed since.')}` : ''}
               </Text>
             ) : null}
           </View>
 
           <View style={styles.section}>
-            <Text accessibilityRole="header" style={ui.cardTitle}>Cooling centers and water</Text>
+            <Text accessibilityRole="header" style={ui.cardTitle}>{t('Cooling centers and water')}</Text>
             <Text style={styles.text}>
-              Call or text <Text style={styles.bold}>2-1-1</Text> (United Way 211), or check {countyText}.
+              {rich('Call or text {number} (United Way 211), or check {county}.', { number: <Text style={styles.bold}>2-1-1</Text>, county: countyText })}
             </Text>
-            <Link url="tel:211" label="Call 2-1-1">Call 2-1-1</Link>
+            <Link url="tel:211" label="Call 2-1-1">{t('Call 2-1-1')}</Link>
             <Link url={LINKS.twoOneOne}>211.org</Link>
           </View>
 
           <View style={styles.section}>
-            <Text accessibilityRole="header" style={ui.cardTitle}>Evacuation</Text>
-            <Text style={styles.text}>Check {countyText}.</Text>
-            <Link url={LINKS.evacuation}>Ready.gov: evacuation</Link>
-            <Text style={styles.source}>Links checked {LINKS_CHECKED}.</Text>
+            <Text accessibilityRole="header" style={ui.cardTitle}>{t('Evacuation')}</Text>
+            <Text style={styles.text}>{t('Check {county}.', { county: countyText })}</Text>
+            <Link url={t(LINKS.evacuation)}>{t('Ready.gov: evacuation')}</Link>
+            <Text style={styles.source}>{t('Links checked {date}.', { date: LINKS_CHECKED })}</Text>
           </View>
         </>
       ) : (
         <View style={styles.section}>
-          <Text style={styles.text}>Check your local emergency services.</Text>
+          <Text style={styles.text}>{t('Check your local emergency services.')}</Text>
         </View>
       )}
 
       {empty.length ? (
         <View style={styles.section}>
-          <Text accessibilityRole="header" style={ui.cardTitle}>Not found within {inUs ? '6 miles' : '10 km'}</Text>
-          <Text style={styles.note}>{empty.map((c) => CATEGORY_LABELS[c]).join(', ')}</Text>
+          <Text accessibilityRole="header" style={ui.cardTitle}>{inUs ? t('Not found within 6 miles') : t('Not found within 10 km')}</Text>
+          <Text style={styles.note}>{empty.map((c) => t(CATEGORY_LABELS[c])).join(', ')}</Text>
         </View>
       ) : null}
 
       {result ? (
         <Text style={[styles.source, styles.footnote]}>
-          Places and phone numbers: data © OpenStreetMap contributors, fetched {localDay(result.fetched_at)}.
-          {result.places.some((p) => p.phone_source === 'cms') ? ' Hospital numbers come from the CMS hospital list where it has the hospital.' : ''}
-          {result.source === 'photon' ? ' Found by name search (Photon) while the main source is down, so some places may be missing.' : ''}
-          {result.stale ? ' The live source is down, so this is the last saved copy.' : ''}
+          {t('Places and phone numbers: data © OpenStreetMap contributors, fetched {date}.', { date: localDay(result.fetched_at) })}
+          {result.places.some((p) => p.phone_source === 'cms') ? ` ${t('Hospital numbers come from the CMS hospital list where it has the hospital.')}` : ''}
+          {result.source === 'photon' ? ` ${t('Found by name search (Photon) while the main source is down, so some places may be missing.')}` : ''}
+          {result.stale ? ` ${t('The live source is down, so this is the last saved copy.')}` : ''}
         </Text>
       ) : null}
     </>

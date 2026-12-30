@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { airTier, fetchAirQuality, type AirQuality } from '../data/airQuality';
 import { localDay } from '../date';
+import { t } from '../i18n';
 import { colors, fonts, ui } from '../theme';
 
 // One fetch per location, never on a timer. The plan holds the result so it can place the card.
@@ -25,13 +26,13 @@ export function useAirQuality(lat?: number, lon?: number) {
 export function AirBanner({ air }: { air: AirQuality | null }) {
   if (!air) return null;
   const tier = airTier(air.aqi);
-  const source = <Text style={styles.source}>Source: Open-Meteo air quality, fetched {localDay(air.fetchedAt)}</Text>;
+  const source = <Text style={styles.source}>{t('Source: Open-Meteo air quality, fetched {date}', { date: localDay(air.fetchedAt) })}</Text>;
   if (!tier) {
     return (
       <View style={ui.card}>
         <View style={styles.row}>
-          <Text accessibilityRole="header" style={ui.cardTitle}>Air quality</Text>
-          <Text style={[styles.pill, air.aqi > 50 && styles.pillModerate]}>{air.aqi <= 50 ? 'Good' : 'Moderate'} · AQI {Math.round(air.aqi)}</Text>
+          <Text accessibilityRole="header" style={ui.cardTitle}>{t('Air quality')}</Text>
+          <Text style={[styles.pill, air.aqi > 50 && styles.pillModerate]}>{air.aqi <= 50 ? t('Good') : t('Moderate')} · AQI {Math.round(air.aqi)}</Text>
         </View>
         {source}
       </View>
@@ -40,9 +41,9 @@ export function AirBanner({ air }: { air: AirQuality | null }) {
   return (
     <View accessibilityRole="alert" style={[ui.card, styles.banner]}>
       <Text style={styles.title}>
-        Air quality: {tier.label} (US AQI {Math.round(air.aqi)})
+        {t('Air quality: {level} (US AQI {n})', { level: t(tier.label), n: Math.round(air.aqi) })}
       </Text>
-      <Text style={styles.tip}>{tier.tip}</Text>
+      <Text style={styles.tip}>{t(tier.tip)}</Text>
       {source}
     </View>
   );

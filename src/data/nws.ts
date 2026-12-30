@@ -10,6 +10,15 @@ const lastsUntil = (a: Pick<Alert, 'ends' | 'expires'>) => a.ends ?? a.expires ?
 // lat/lon: the point checked, so a saved copy from another place is never shown here.
 export type Warnings = { lat: number; lon: number; alerts: Alert[]; fetched_at: string };
 
+// Warnings that can arrive as a notification (supabase/functions/alerts), by the service's own names; the Spanish names are in src/es.ts.
+export const WARNING_EVENTS = [
+  'Tornado Warning', 'Severe Thunderstorm Warning', 'Flash Flood Warning', 'Flood Warning', 'Coastal Flood Warning', 'Hurricane Warning',
+  'Hurricane Force Wind Warning', 'Tropical Storm Warning', 'Storm Surge Warning', 'Extreme Wind Warning', 'High Wind Warning', 'Dust Storm Warning',
+  'Red Flag Warning', 'Fire Warning', 'Extreme Heat Warning', 'Excessive Heat Warning', 'Winter Storm Warning', 'Blizzard Warning', 'Ice Storm Warning',
+  'Snow Squall Warning', 'Lake Effect Snow Warning', 'Extreme Cold Warning', 'Freeze Warning', 'Tsunami Warning', 'Earthquake Warning', 'Avalanche Warning',
+  'Evacuation Immediate',
+];
+
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
 
 // Keeps alerts with an event name; drops ones whose end time has passed.

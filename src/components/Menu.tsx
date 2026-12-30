@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { type Href, usePathname, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -8,7 +7,9 @@ import { Icon } from './Icon';
 import { Logo } from './Logo';
 import { SAN_JOAQUIN_FIPS } from './CountyHelp';
 import { popIn, spring } from '../motion';
+import { eraseDevice } from '../reset';
 import { loadResult } from '../storage';
+import { chooseLang, getLang, t } from '../i18n';
 import { colors, fonts } from '../theme';
 
 const LINKS: [string, Href][] = [
@@ -30,6 +31,7 @@ export function Menu({ top = 0 }: { top?: number }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [langFailed, setLangFailed] = useState(false);
   // The sheet grows down from the top centre with a small overshoot.
   const shown = useRef(new Animated.Value(0)).current;
   // County alerts only has content for San Joaquin County; hide the link elsewhere.
@@ -45,6 +47,7 @@ export function Menu({ top = 0 }: { top?: number }) {
   const close = () => {
     setOpen(false);
     setConfirm(false);
+    setLangFailed(false);
   };
   const go = (href: Href) => {
     close();
@@ -52,22 +55,20 @@ export function Menu({ top = 0 }: { top?: number }) {
     if (href === '/plan') router.dismissTo(href);
     else router.navigate(href);
   };
-  // Keeps planRecorded so a reset device isn't counted twice in "households prepared".
   const reset = async () => {
     if (!confirm) return setConfirm(true);
-    const keys = await AsyncStorage.getAllKeys().catch(() => [] as readonly string[]);
-    await AsyncStorage.multiRemove(keys.filter((k) => k !== 'planRecorded')).catch(() => {});
+    await eraseDevice();
     close();
     router.replace('/');
   };
 
   return (
     <>
-      <Tap accessibilityRole="button" accessibilityLabel="Menu" onPress={() => setOpen(true)} style={styles.burger}>
+      <Tap accessibilityRole="button" accessibilityLabel={t('Menu')} onPress={() => setOpen(true)} style={styles.burger}>
         <Icon name="menu" size={24} />
       </Tap>
       <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
-        <Pressable accessibilityLabel="Close menu" style={styles.backdrop} onPress={close} />
+        <Pressable accessibilityLabel={t('Close menu')} style={styles.backdrop} onPress={close} />
         <View pointerEvents="box-none" style={[styles.place, { paddingTop: top + 8 }]}>
         <Animated.View
           accessibilityViewIsModal
@@ -78,7 +79,7 @@ export function Menu({ top = 0 }: { top?: number }) {
               <Logo size={20} bare />
               <Text style={styles.brand}>Kestrel</Text>
             </View>
-            <Tap accessibilityRole="button" accessibilityLabel="Close menu" onPress={close} style={styles.close}>
+            <Tap accessibilityRole="button" accessibilityLabel={t('Close menu')} onPress={close} style={styles.close}>
               <Icon name="close" size={22} color={colors.muted} />
             </Tap>
           </View>
@@ -93,18 +94,24 @@ export function Menu({ top = 0 }: { top?: number }) {
               onPress={() => go(href)}
               style={styles.item}
             >
-              <Text style={[styles.itemText, href === path && styles.here]}>{label}</Text>
+              <Text style={[styles.itemText, href === path && styles.here]}>{t(label)}</Text>
               {href === path ? null : <Icon name="chevronRight" size={18} color={colors.subtle} />}
             </Tap>
           ))}
-          <Text style={styles.section}>Settings</Text>
+          <Text style={styles.section}>{t('Settings')}</Text>
+          {/* Named in the other language, so the person who needs it can read it. */}
+          <Tap accessibilityRole="button" onPress={() => chooseLang(getLang() === 'es' ? 'en' : 'es').then(close, () => setLangFailed(true))} style={styles.item}>
+            <Text style={styles.itemText}>{getLang() === 'es' ? 'English' : 'Español'}</Text>
+          </Tap>
           <Tap accessibilityRole="button" onPress={reset} style={styles.item}>
-            <Text style={[styles.itemText, styles.danger]}>{confirm ? 'Tap again to erase' : 'Reset this device'}</Text>
+            <Text style={[styles.itemText, styles.danger]}>{confirm ? t('Tap again to erase') : t('Reset this device')}</Text>
           </Tap>
           <Text style={styles.foot}>
-            {confirm
-              ? 'Erases your household, location, checklist and family card from this device.'
-              : 'Everything is saved on this device only. Data from FEMA, NWS, EPA, Open-Meteo and Ready.gov.'}
+            {langFailed
+              ? "No se pudo cargar el español. Couldn't load Spanish. Check your connection and try again."
+              : confirm
+                ? t('Erases your household, location, checklist and family card from this device.')
+                : t('Your household and plan are saved on this device only. Data from FEMA, NWS, EPA, Open-Meteo and Ready.gov.')}
           </Text>
         </Animated.View>
         </View>

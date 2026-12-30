@@ -9,6 +9,7 @@ import { Icon } from '../src/components/Icon';
 import { Loading } from '../src/components/Loading';
 import { isZip, resolveGps, resolveText, searchPlaces, type ResolvedLocation } from '../src/data/location';
 import type { Household } from '../src/kit/rules';
+import { known, t } from '../src/i18n';
 import { colors, fonts, ui, pageScroll } from '../src/theme';
 
 const DEFAULT_HOUSEHOLD: Household = {
@@ -47,7 +48,7 @@ export default function Setup() {
     if (at !== 'who') Platform.OS === 'web' ? window.scrollTo({ top: 0, behavior: 'smooth' }) : scroll.current?.scrollTo({ y: 0, animated: true });
   };
   const errorAt = (at: 'gps' | 'place' | 'who') =>
-    error?.at === at ? <Text accessibilityRole="alert" style={styles.error}>{error.text}</Text> : null;
+    error?.at === at ? <Text accessibilityRole="alert" style={styles.error}>{t(error.text)}</Text> : null;
   const [busy, setBusy] = useState(false);
   // After "Build my kit": a blank screen with a spinner until the plan opens.
   const [building, setBuilding] = useState(false);
@@ -167,17 +168,17 @@ export default function Setup() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'android' ? 'height' : undefined} enabled={Platform.OS === 'android'}>
     <ScrollView style={pageScroll} onScroll={onHeaderScroll} scrollEventThrottle={16} ref={scroll} contentContainerStyle={ui.screen} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <View style={ui.card}>
-      <Text accessibilityRole="header" style={ui.cardTitle}>Where are you?</Text>
+      <Text accessibilityRole="header" style={ui.cardTitle}>{t('Where are you?')}</Text>
       <Tap accessibilityRole="button" style={styles.secondary} onPress={useMyLocation} disabled={busy}>
-        <Text style={styles.secondaryText}>Use my location</Text>
+        <Text style={styles.secondaryText}>{t('Use my location')}</Text>
       </Tap>
       {errorAt('gps')}
       <TextInput
-        accessibilityLabel="ZIP code or city"
-        placeholder="or type a US ZIP code or a city"
+        accessibilityLabel={t('ZIP code or city')}
+        placeholder={t('or type a US ZIP code or a city')}
         style={styles.input}
         // The chosen place shows in the box until it's tapped; it is display only, so Build never re-resolves the label.
-        value={focused || query ? query : location?.label ?? ''}
+        value={focused || query ? query : (location ? known(location.label) : '')}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onChangeText={(t) => {
@@ -194,7 +195,7 @@ export default function Setup() {
         autoCorrect={false}
       />
       {open ? (
-        <View role="list" {...(Platform.OS === 'web' ? ({ role: 'listbox' } as object) : {})} nativeID="place-list" aria-label="Matching places" style={styles.list}>
+        <View role="list" {...(Platform.OS === 'web' ? ({ role: 'listbox' } as object) : {})} nativeID="place-list" aria-label={t('Matching places')} style={styles.list}>
           {suggestions.map((s, i) => {
             const [name, ...rest] = s.label.split(', ');
             return (
@@ -221,15 +222,15 @@ export default function Setup() {
       </View>
 
       <View style={ui.card}>
-      <Text accessibilityRole="header" style={ui.cardTitle}>Who is in your household?</Text>
+      <Text accessibilityRole="header" style={ui.cardTitle}>{t('Who is in your household?')}</Text>
       {COUNTS.map(([key, label]) => (
         <View key={key} style={styles.row}>
-          <Text style={styles.label}>{label}</Text>
-          <Tap accessibilityRole="button" accessibilityLabel={`Fewer ${label}`} style={styles.stepper} onPress={() => step(key, -1)}>
+          <Text style={styles.label}>{t(label)}</Text>
+          <Tap accessibilityRole="button" accessibilityLabel={t('Fewer {label}', { label: t(label) })} style={styles.stepper} onPress={() => step(key, -1)}>
             <Icon name="minus" color={colors.primary} weight={2.5} />
           </Tap>
-          <Text accessibilityLabel={`${label}: ${household[key]}`} style={styles.value}>{household[key]}</Text>
-          <Tap accessibilityRole="button" accessibilityLabel={`More ${label}`} style={styles.stepper} onPress={() => step(key, 1)}>
+          <Text accessibilityLabel={`${t(label)}: ${household[key]}`} style={styles.value}>{household[key]}</Text>
+          <Tap accessibilityRole="button" accessibilityLabel={t('More {label}', { label: t(label) })} style={styles.stepper} onPress={() => step(key, 1)}>
             <Icon name="plus" color={colors.primary} weight={2.5} />
           </Tap>
         </View>
@@ -237,9 +238,9 @@ export default function Setup() {
       {FLAGS.map(([key, label]) => (
         <View key={key} style={styles.row}>
           {/* The label toggles too, so the target is the whole row, not just the small switch. */}
-          <Text style={styles.label} onPress={() => setHousehold((h) => ({ ...h, [key]: !h[key] }))}>{label}</Text>
+          <Text style={styles.label} onPress={() => setHousehold((h) => ({ ...h, [key]: !h[key] }))}>{t(label)}</Text>
           <Switch
-            accessibilityLabel={label}
+            accessibilityLabel={t(label)}
             value={household[key] as boolean}
             onValueChange={(v) => setHousehold((h) => ({ ...h, [key]: v }))}
             trackColor={{ false: colors.subtle, true: colors.primary }}
@@ -252,11 +253,11 @@ export default function Setup() {
       </View>
 
       <Tap accessibilityRole="button" style={styles.primary} onPress={build} disabled={busy}>
-        {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Build my kit</Text>}
+        {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>{t('Build my kit')}</Text>}
       </Tap>
       {/* The welcome screen left the menu; this is its way back. replace, so a back swipe never lands on it (or on here from it). */}
       <Tap accessibilityRole="link" style={styles.welcome} onPress={() => router.replace('/')}>
-        <Text style={styles.welcomeText}>About Kestrel</Text>
+        <Text style={styles.welcomeText}>{t('About Kestrel')}</Text>
       </Tap>
     </ScrollView>
     </KeyboardAvoidingView>

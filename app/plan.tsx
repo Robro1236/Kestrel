@@ -11,8 +11,10 @@ import { FamilyPlanLink } from '../src/components/FamilyPlanLink';
 import { headerShown, onHeaderScroll } from '../src/components/Header';
 import { Icon } from '../src/components/Icon';
 import { KitReminders } from '../src/components/KitReminders';
+import { NextUp } from '../src/components/NextUp';
 import { Warnings } from '../src/components/Warnings';
 import { WaterSafety } from '../src/components/WaterSafety';
+import { WeatherAlerts } from '../src/components/WeatherAlerts';
 import { WaterSystem } from '../src/components/WaterSystem';
 import { localDay } from '../src/date';
 import { airTier } from '../src/data/airQuality';
@@ -23,6 +25,7 @@ import { buildKit, KIT_GROUPS, type Hazard, type Household, type KitItem, waterG
 import { load, loadResult, recordPlanOnce, save, saveResult, type Saved } from '../src/storage';
 import { lookup, recordPlan } from '../src/supabase';
 import { motionReduced, spring } from '../src/motion';
+import { known, t } from '../src/i18n';
 import { colors, fonts, headerPad, statusTop, ui, pageScroll, fixed } from '../src/theme';
 
 // Response of lookup?kind=area (see docs/SPEC.md).
@@ -220,17 +223,17 @@ export default function Plan() {
       }}
     >
       <View style={[ui.card, styles.hero]} onLayout={(e) => (bar.heroY = e.nativeEvent.layout.y)}>
-        <Text style={ui.eyebrow}>{place.label}</Text>
-        <Text accessibilityRole="header" style={styles.title}>Your emergency plan</Text>
+        <Text style={ui.eyebrow}>{known(place.label)}</Text>
+        <Text accessibilityRole="header" style={styles.title}>{t('Your emergency plan')}</Text>
         <View style={styles.progressRow}>
           <Text style={styles.note}>
-            {done} of {kit.length} ready
+            {t('{n} of {total} ready', { n: done, total: kit.length })}
           </Text>
           <Text style={styles.pct}>{pct}%</Text>
         </View>
         <View
           accessibilityRole="progressbar"
-          accessibilityLabel="Kit progress"
+          accessibilityLabel={t('Kit progress')}
           accessibilityValue={{ min: 0, max: kit.length, now: done }}
           ref={track}
           style={styles.track}
@@ -240,7 +243,7 @@ export default function Plan() {
         </View>
         <View style={styles.chips}>
           <Tap accessibilityRole="link" onPress={() => router.replace('/setup')} style={styles.chip}>
-            <Text style={styles.chipText}>Edit household</Text>
+            <Text style={styles.chipText}>{t('Edit household')}</Text>
           </Tap>
           <FamilyPlanLink style={styles.chip} textStyle={styles.chipText} />
         </View>
@@ -248,14 +251,15 @@ export default function Plan() {
       {/* During an emergency: what to do now, sized to the active warning if there is one. */}
       <Tap accessibilityRole="link" onPress={() => router.navigate('/now')} style={[ui.card, styles.nowCard]}>
         <View style={styles.grow}>
-          <Text style={styles.nowTitle}>{now ? `${now.alert.event}: what to do now` : 'Something happening now?'}</Text>
-          <Text style={styles.note}>Steps, what to grab from your kit, and who to call.</Text>
+          <Text style={styles.nowTitle}>{now ? t('{event}: what to do now', { event: known(now.alert.event) }) : t('Something happening now?')}</Text>
+          <Text style={styles.note}>{t('Steps, what to grab from your kit, and who to call.')}</Text>
         </View>
         <Icon name="chevronRight" size={20} color={colors.primary} />
       </Tap>
       <KitReminders inUs={inUs} />
 
       <Warnings lat={place.lat} lon={place.lon} inUs={inUs} warnings={warnings} failed={warningsFailed} />
+      <WeatherAlerts lat={place.lat} lon={place.lon} label={place.label} inUs={inUs} />
       {airUrgent ? <AirBanner air={air} /> : null}
       {/* Only poor conditions show here, above the kit; the full cards live on their own screens. */}
       <WaterSafety
@@ -271,9 +275,10 @@ export default function Plan() {
       {alerts.length ? <CountyHelp countyFips={area?.data.county_fips} /> : null}
 
       <View style={[styles.progressRow, styles.kitLabel]}>
-        <Text accessibilityRole="header" style={ui.eyebrow}>Supply kit</Text>
+        <Text accessibilityRole="header" style={ui.eyebrow}>{t('Supply kit')}</Text>
         <Text style={styles.count}>{done}/{kit.length}</Text>
       </View>
+      <NextUp kit={kit} checked={checked} />
       {/* One card per group, so the list reads in short sections. Checked items stay put: a tapped row never moves. */}
       {KIT_GROUPS.map((g) => {
         const items = kit.filter((i) => i.group === g);
@@ -285,15 +290,15 @@ export default function Plan() {
             {/* Tapping the title folds the card down to its title and count. */}
             <Tap
               accessibilityRole="button"
-              accessibilityLabel={`${g}, ${got} of ${items.length}`}
+              accessibilityLabel={`${t(g)}, ${t('{n} of {total}', { n: got, total: items.length })}`}
               aria-expanded={!folded}
               onPress={() => setFold({ ...fold, [g]: !folded })}
               style={[styles.progressRow, styles.groupHead]}
             >
-              <Text accessibilityRole="header" style={ui.cardTitle}>{g}</Text>
+              <Text accessibilityRole="header" style={ui.cardTitle}>{t(g)}</Text>
               <View style={styles.groupEnd}>
                 <Text style={[styles.groupCount, got === items.length && styles.groupDone]}>
-                  {got} of {items.length}
+                  {t('{n} of {total}', { n: got, total: items.length })}
                 </Text>
                 <Icon name={folded ? 'chevronRight' : 'chevronDown'} size={18} color={colors.muted} />
               </View>
@@ -311,7 +316,7 @@ export default function Plan() {
                       {item.qty ? <Text style={styles.qty}>  {item.qty}</Text> : null}
                     </Text>
                     <Text style={styles.reason}>
-                      {item.reason} <Text style={styles.source}>Source: {item.source}</Text>
+                      {item.reason} <Text style={styles.source}>{t('Source: {name}', { name: item.source })}</Text>
                     </Text>
                   </View>
                 </Check>
@@ -325,21 +330,21 @@ export default function Plan() {
       })}
       <Text style={[styles.source, styles.kitLabel]}>
         {area
-          ? `Sized for your area's hazards: FEMA National Risk Index, ${areaFailed ? 'saved' : 'fetched'} ${localDay(area.data.fetched_at)}.`
+          ? t(areaFailed ? "Sized for your area's hazards: FEMA National Risk Index, saved {date}." : "Sized for your area's hazards: FEMA National Risk Index, fetched {date}.", { date: localDay(area.data.fetched_at) })
           : areaFailed
-            ? "Couldn't load your area's hazards, so this is the basic kit."
-            : "Checking your area's hazards…"}
+            ? t("Couldn't load your area's hazards, so this is the basic kit.")
+            : t("Checking your area's hazards…")}
       </Text>
 
       {tips.length ? (
         <View style={ui.card}>
-          <Text accessibilityRole="header" style={ui.cardTitle}>Extra advice</Text>
+          <Text accessibilityRole="header" style={ui.cardTitle}>{t('Extra advice')}</Text>
           {tips.map((item) => (
             <Info key={item.id} item={item} open={open} setOpen={setOpen}>
               <View style={styles.itemText}>
                 <Text style={styles.label}>{item.label}</Text>
                 <Text style={styles.reason}>
-                  {item.reason} <Text style={styles.source}>Source: {item.source}</Text>
+                  {item.reason} <Text style={styles.source}>{t('Source: {name}', { name: item.source })}</Text>
                 </Text>
               </View>
             </Info>
@@ -358,7 +363,7 @@ export default function Plan() {
       importantForAccessibility="no-hide-descendants"
       style={[styles.strip, { opacity: strip, transform: [{ translateY: Animated.add(under, strip.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] })) }] }]}
     >
-      <Text style={styles.note}>{done} of {kit.length} ready</Text>
+      <Text style={styles.note}>{t('{n} of {total} ready', { n: done, total: kit.length })}</Text>
       <View ref={stripTrack} style={[styles.track, styles.stripTrack]}>
         <Animated.View style={[styles.fill, { width }]} />
       </View>
@@ -409,7 +414,7 @@ function Info({ item, open, setOpen, children }: {
         {item.details ? (
           <Tap
             accessibilityRole="button"
-            accessibilityLabel={`More about ${item.label}`}
+            accessibilityLabel={t('More about {item}', { item: item.label })}
             aria-expanded={shown}
             onPress={() => setOpen((ids) => (shown ? ids.filter((x) => x !== item.id) : [...ids, item.id]))}
             style={styles.info}

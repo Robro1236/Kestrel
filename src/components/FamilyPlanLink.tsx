@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { t } from '../i18n';
 import { type StyleProp, Text, type TextStyle, type ViewStyle } from 'react-native';
 
 import { Tap } from './Tap';
@@ -8,7 +9,7 @@ export function FamilyPlanLink({ style, textStyle }: { style?: StyleProp<ViewSty
   const router = useRouter();
   return (
     <Tap accessibilityRole="link" onPress={() => router.push('/family')} style={style}>
-      <Text style={textStyle}>Family plan card</Text>
+      <Text style={textStyle}>{t('Family plan card')}</Text>
     </Tap>
   );
 }

@@ -2,8 +2,8 @@ import * as Notifications from 'expo-notifications';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
-import { Icon } from './Icon';
-import { Tap } from './Tap';
+import { SwitchRow } from './SwitchRow';
+import { t } from '../i18n';
 import { colors, fonts, ui } from '../theme';
 
 // Months are 0-based (JS Date), as expo-notifications' yearly trigger expects.
@@ -14,7 +14,7 @@ export const REMINDERS = [
 ];
 const CHANNEL = 'kit-reminders';
 
-// Phones only: local yearly notifications, no server. The web build shows nothing.
+// Phones only: local yearly notifications, no server. The web build gets KitReminders.web.tsx, which shows nothing.
 export function KitReminders({ inUs }: { inUs: boolean }) {
   const [on, setOn] = useState<boolean | null>(null);
   const [problem, setProblem] = useState('');
@@ -37,40 +37,32 @@ export function KitReminders({ inUs }: { inUs: boolean }) {
         return setOn(false);
       }
       const { granted } = await Notifications.requestPermissionsAsync();
-      if (!granted) return setProblem('Notifications are off for Kestrel. Turn them on in your phone settings to get reminders.');
+      if (!granted) return setProblem(t('Notifications are off for Kestrel. Turn them on in your phone settings to get reminders.'));
       if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Kit reminders', importance: Notifications.AndroidImportance.DEFAULT });
+        await Notifications.setNotificationChannelAsync(CHANNEL, { name: t('Kit reminders'), importance: Notifications.AndroidImportance.DEFAULT });
       }
       for (const r of REMINDERS) {
         await Notifications.scheduleNotificationAsync({
           identifier: r.id,
-          content: { title: r.title, body: r.body },
+          content: { title: t(r.title), body: t(r.body) },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.YEARLY, channelId: CHANNEL, month: r.month, day: r.day, hour: 9, minute: 0 },
         });
       }
       setOn(true);
     } catch {
-      setProblem("Couldn't set reminders on this phone.");
+      setProblem(t("Couldn't set reminders on this phone."));
     }
   };
 
   return (
     <View style={styles.section}>
-      <Tap accessibilityRole="switch" aria-checked={on} onPress={toggle} style={styles.row}>
-        <View style={[styles.box, on && styles.boxOn]}>{on ? <Icon name="check" size={16} color="#fff" weight={3} /> : null}</View>
-        <Text style={styles.text}>Remind me to check my kit before heat season (May 15) and fire season (June 15)</Text>
-      </Tap>
+      <SwitchRow on={on} onPress={toggle}>{t('Remind me to check my kit before heat season (May 15) and fire season (June 15)')}</SwitchRow>
       {problem ? <Text accessibilityRole="alert" style={styles.problem}>{problem}</Text> : null}
     </View>
   );
 }
 
-// Box matches the kit checklist's Check in app/plan.tsx.
 const styles = StyleSheet.create({
   section: ui.card,
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
-  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: colors.subtle, alignItems: 'center', justifyContent: 'center' },
-  boxOn: { backgroundColor: colors.success, borderColor: colors.success },
-  text: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.text },
   problem: { fontFamily: fonts.body, fontSize: 14, color: colors.danger },
 });

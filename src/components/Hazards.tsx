@@ -3,8 +3,10 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from './Icon';
 import { Step } from './Steps';
+import { getLang, known, t } from '../i18n';
 import { colors, fonts, ui } from '../theme';
 
+import { STEPS_CHECKED_ES } from '../kit/emergencies';
 import { HAZARD_ADVICE } from '../kit/hazardAdvice';
 import { localDay } from '../date';
 import { isAtLeastModerate, type Hazard } from '../kit/rules';
@@ -22,6 +24,7 @@ const LABELS: Record<string, string> = {
   ice_storm: 'Ice storm',
   drought: 'Drought',
 };
+const nameOf = (type: string) => (LABELS[type] ? t(LABELS[type]) : type);
 const RANK = ['Very High', 'Relatively High', 'Relatively Moderate'];
 
 type Props = {
@@ -39,23 +42,23 @@ export function Hazards({ hazards, inUs, county, fetchedAt, failed }: Props) {
     .filter((h) => isAtLeastModerate(h.rating))
     .sort((a, b) => RANK.indexOf(a.rating) - RANK.indexOf(b.rating));
   let body;
-  if (!hazards) body = <Text style={styles.note}>{failed ? "Couldn't load your area's hazards right now." : "Checking your area's hazards…"}</Text>;
-  else if (!inUs) body = <Text style={styles.note}>Hazard data is only available in the US for now.</Text>;
-  else if (!shown.length) body = <Text style={styles.note}>No hazards rated Relatively Moderate or higher{county ? ` for ${county}` : ''}.</Text>;
+  if (!hazards) body = <Text style={styles.note}>{failed ? t("Couldn't load your area's hazards right now.") : t("Checking your area's hazards…")}</Text>;
+  else if (!inUs) body = <Text style={styles.note}>{t('Hazard data is only available in the US for now.')}</Text>;
+  else if (!shown.length) body = <Text style={styles.note}>{county ? t('No hazards rated Relatively Moderate or higher for {county}.', { county }) : t('No hazards rated Relatively Moderate or higher.')}</Text>;
   else
     body = [
       <Text key="top" style={styles.top}>
-        {county ? `${county}'s` : "Your area's"} top risk: {LABELS[shown[0].type] ?? shown[0].type}, rated {shown[0].rating}. Tap a hazard for what to do.
+        {t(county ? "{county}'s top risk: {hazard}, rated {rating}. Tap a hazard for what to do." : "Your area's top risk: {hazard}, rated {rating}. Tap a hazard for what to do.", { county: county ?? '', hazard: nameOf(shown[0].type), rating: known(shown[0].rating) })}
       </Text>,
       ...shown.map((h) => {
-      const label = LABELS[h.type] ?? h.type;
+      const label = nameOf(h.type);
       const advice = HAZARD_ADVICE[h.type];
       const expanded = open === h.type;
       const row = (
         <>
           <Text style={styles.label}>{label}</Text>
           <View style={styles.end}>
-            <Text style={styles.rating}>{h.rating}</Text>
+            <Text style={styles.rating}>{known(h.rating)}</Text>
             {advice ? <Icon name={expanded ? 'chevronDown' : 'chevronRight'} size={16} color={colors.muted} /> : null}
           </View>
         </>
@@ -65,7 +68,7 @@ export function Hazards({ hazards, inUs, county, fetchedAt, failed }: Props) {
           {advice ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${label}, ${h.rating}. What to do`}
+              accessibilityLabel={t('{hazard}, {rating}. What to do', { hazard: label, rating: known(h.rating) })}
               aria-expanded={expanded}
               onPress={() => setOpen(expanded ? null : h.type)}
               style={styles.row}
@@ -79,18 +82,18 @@ export function Hazards({ hazards, inUs, county, fetchedAt, failed }: Props) {
             <View style={styles.advice}>
               {advice.steps.map((s) => (
                 <Step key={s}>
-                  <Text style={styles.step}>{s}</Text>
+                  <Text style={styles.step}>{t(s)}</Text>
                 </Step>
               ))}
               <Pressable
                 accessibilityRole="link"
-                accessibilityLabel={`Read more about ${label.toLowerCase()} on Ready.gov`}
-                onPress={() => Linking.openURL(advice.url)}
+                accessibilityLabel={t('Read more about {hazard} on Ready.gov', { hazard: label.toLowerCase() })}
+                onPress={() => Linking.openURL(t(advice.url))}
                 style={styles.link}
               >
-                <Text style={styles.linkText}>Read more on Ready.gov</Text>
+                <Text style={styles.linkText}>{t('Read more on Ready.gov')}</Text>
               </Pressable>
-              <Text style={styles.source}>Source: Ready.gov, "{advice.page}" (updated {advice.updated})</Text>
+              <Text style={styles.source}>{getLang() === 'es' ? t('Source: Ready.gov, {page}, checked {date}.', { page: t(advice.page), date: STEPS_CHECKED_ES }) : `Source: Ready.gov, "${advice.page}" (updated ${advice.updated})`}</Text>
             </View>
           ) : null}
         </View>
@@ -102,8 +105,8 @@ export function Hazards({ hazards, inUs, county, fetchedAt, failed }: Props) {
       {body}
       {hazards && inUs ? (
         <Text style={styles.source}>
-          Source: FEMA National Risk Index (county level){county ? `, ${county}` : ''}
-          {fetchedAt ? `, ${failed ? 'saved' : 'fetched'} ${localDay(fetchedAt)}` : ''}
+          {t('Source: FEMA National Risk Index (county level)')}{county ? `, ${county}` : ''}
+          {fetchedAt ? `, ${t(failed ? 'saved {date}' : 'fetched {date}', { date: localDay(fetchedAt) })}` : ''}
         </Text>
       ) : null}
     </View>

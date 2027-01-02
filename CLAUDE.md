@@ -17,6 +17,7 @@ Read CONSTRAINTS.md before writing code. Do not weaken it to make a change pass.
 Read docs/DESIGN.md before changing anything on screen, and keep to it.
 
 ## Working style
-- Usage matters: keep token use low. Prefer the core gstack skills (`/office-hours` or `/spec`, `/autoplan`, `/review`, `/qa`, `/verify`, `/ship`) and don't turn heavy skills back on without asking.
+- Usage matters: keep token use low. Prefer the core gstack skills (`/office-hours` or `/spec`, `/autoplan`, `/review`, `/build-check`, `/gstack-ship`) and don't turn heavy skills back on without asking. These names need gstack 1.116 or later (`/gstack-upgrade`); before that, `/build-check` was `/verify` and `/gstack-ship` was `/ship`.
+- gstack no longer has `/qa`. To test the app, ask: "Test <address> like a user would. Report what you saw happen; don't fix anything yet." Then pick what to fix.
 - `graphify-out/` is gitignored. Each of us builds our own graph with `/graphify`.
 - Never commit secrets. Supabase keys go in `.env` (gitignored), and MCP config uses `${ENV_VAR}` placeholders.

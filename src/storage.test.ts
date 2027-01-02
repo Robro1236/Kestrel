@@ -11,25 +11,17 @@ beforeEach(async () => {
   s = require('./storage');
 });
 
-// protects=the home counter rises by exactly 1 per device (criterion 12)
-// fails_when=a second build, or two mounts at once, inserts another kit_plans row
+// protects=the home counter rises by exactly 1 per device (criterion 12), and a failed insert is retried instead of being lost
+// fails_when=the flag stays set after a failed insert, or a second build, or two mounts at once, inserts another kit_plans row
 // no_claim=does not prove the Supabase insert itself succeeds
-test('recordPlanOnce records once, even when called twice at once', async () => {
-  const record = jest.fn().mockResolvedValue(undefined);
-  await Promise.all([s.recordPlanOnce(record), s.recordPlanOnce(record)]);
-  await s.recordPlanOnce(record);
-  jest.resetModules(); // a later page load, same device storage
-  await (require('./storage') as Storage).recordPlanOnce(record);
-  expect(record).toHaveBeenCalledTimes(1);
-});
-
-// protects=a failed counter insert is retried on the next visit instead of being lost
-// fails_when=the flag stays set after a failed insert
-// no_claim=does not cover a failure between the insert succeeding and the flag being read
-test('recordPlanOnce retries after a failure', async () => {
+test('recordPlanOnce retries a failure, then records once, even when called twice at once', async () => {
   const record = jest.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
   await s.recordPlanOnce(record);
+  await Promise.all([s.recordPlanOnce(record), s.recordPlanOnce(record)]);
   await s.recordPlanOnce(record);
+  expect(record).toHaveBeenCalledTimes(2); // the failure and its one retry, without a reload
+  jest.resetModules(); // a later page load, same device storage
+  await (require('./storage') as Storage).recordPlanOnce(record);
   expect(record).toHaveBeenCalledTimes(2);
 });
 

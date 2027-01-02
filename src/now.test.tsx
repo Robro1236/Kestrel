@@ -4,9 +4,6 @@ import Now from '../app/now';
 import { EMERGENCIES, pickFromAlerts } from './kit/emergencies';
 import { useLocalArea } from './useLocalArea';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
 jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: jest.fn(), replace: jest.fn() }) }));
 jest.mock('./useLocalArea', () => ({ useLocalArea: jest.fn() }));
 const AsyncStorage = require('@react-native-async-storage/async-storage');

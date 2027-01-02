@@ -77,12 +77,12 @@ test('NearbyHelp: says when places came from the Photon fallback', async () => {
   expect(screen.queryByText(/some places may be missing/)).toBeNull();
 });
 
-// protects=a place with a phone number shows a tappable call link that dials the digits, and US users get a Call 2-1-1 link; fails_when=the number is hidden, a hospital's line shows without the call-911 note, the tel: link keeps spaces or brackets, or a place without a number shows a call link; no_claim=the phone opens its dialer
 // protects=CMS names readable; fails_when=titleCase leaves them lower case; no_claim=names CMS spells oddly
 test('titleCase: CMS capitals become title case', () => {
   expect(titleCase("ST JOSEPH'S MEDICAL CENTER OF STOCKTON")).toBe("St Joseph's Medical Center Of Stockton");
 });
 
+// protects=a place with a phone number shows a tappable call link that dials the digits, and US users get a Call 2-1-1 link; fails_when=the number is hidden, a hospital's line shows without the call-911 note, the tel: link keeps spaces or brackets, or a place without a number shows a call link; no_claim=the phone opens its dialer
 test('NearbyHelp: phone numbers are tappable call links', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   globalThis.fetch = jest.fn().mockRejectedValue(new TypeError('offline')) as unknown as typeof fetch;
@@ -114,8 +114,8 @@ test('fetchNearby: concurrent calls share one request, and a 502 retries once', 
   jest.useRealTimers();
 });
 
-// protects=the Hospital list leads with a real ER, not a nearer clinic OSM tags as a hospital; fails_when=hospitals are listed by distance alone; no_claim=every unmatched place is a clinic
-test('NearbyHelp: hospitals on the official ER list come before nearer clinics', async () => {
+// protects=the Hospital list leads with a real ER, and a nearer clinic OSM tags as a hospital is marked as not an emergency room; fails_when=hospitals are listed by distance alone, Tracy Medical Offices reads as an ER, or a CMS-listed hospital gets the note; no_claim=every unmatched place is a clinic, or every clinic's name says so
+test('NearbyHelp: official ERs come before nearer clinics, which say they are not an emergency room', async () => {
   globalThis.fetch = jest.fn().mockRejectedValue(new TypeError('Network request failed')) as unknown as typeof fetch;
   const saved: PlacesResult = {
     ...result('Walgreens'),
@@ -128,18 +128,5 @@ test('NearbyHelp: hospitals on the official ER list come before nearer clinics',
   const names = (await screen.findAllByText(/ · \d/)).map((n) => n.props.children.join(''));
   expect(names[0]).toMatch(/^Sutter Tracy Community Hospital/);
   expect(names[1]).toMatch(/^Tracy Medical Offices/);
-});
-
-// protects=a doctors' office or clinic OSM tags as a hospital is marked as not an emergency room, and real ERs are not; fails_when=Tracy Medical Offices reads as an ER, or a CMS-listed hospital gets the note; no_claim=every clinic's name says so
-test('NearbyHelp: medical offices tagged as hospitals say they are not an emergency room', async () => {
-  globalThis.fetch = jest.fn().mockRejectedValue(new TypeError('Network request failed')) as unknown as typeof fetch;
-  const saved: PlacesResult = {
-    ...result('Walgreens'),
-    places: [
-      { category: 'hospital', name: 'Tracy Medical Offices', phone: null, lat: 37.78, lon: -121.54, distance_km: 7.5 },
-      { category: 'hospital', name: 'Sutter Tracy Community Hospital', phone: '(209) 835-1500', phone_source: 'cms', lat: 37.78, lon: -121.54, distance_km: 9.7 },
-    ],
-  };
-  await render(<NearbyHelp lat={37.78} lon={-121.54} inUs county="San Joaquin County" saved={saved} />);
-  expect(await screen.findAllByText('Not an emergency room.')).toHaveLength(1);
+  expect(screen.getAllByText('Not an emergency room.')).toHaveLength(1);
 });

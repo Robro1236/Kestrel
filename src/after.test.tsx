@@ -6,9 +6,6 @@ import { Menu } from './components/Menu';
 import { HiddenWater, heaterDays } from './components/HiddenWater';
 import { useLocalArea } from './useLocalArea';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
 const mockNavigate = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: mockNavigate, replace: jest.fn() }), usePathname: () => '/plan' }));
 jest.mock('./useLocalArea', () => ({ useLocalArea: jest.fn() }));

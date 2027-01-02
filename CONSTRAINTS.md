@@ -69,8 +69,7 @@ Watch items:
 
 | ID | Rule | Path | Reason | Owner | Expires |
 |----|------|------|--------|-------|---------|
-
-None open.
+| E2 | test-deleted, assertion-removed | `src/home-*.test.tsx`, `src/kit/rules.test.ts`, `src/water/guidance.test.ts`, `src/storage.test.ts`, `src/components/NearbyHelp.test.tsx`, `supabase/functions/lookup/lookup.test.ts` | Overlapping tests merged (119 to 111). Each check was compared with the old tests on 2027-01-02: moved or still covered | Milklatte | Once on `main` |
 
 ## Commands
 

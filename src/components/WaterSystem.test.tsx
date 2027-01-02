@@ -3,10 +3,6 @@ import { render, screen } from '@testing-library/react-native';
 import { contaminantNames, displayName, fetchWaterSystem, pickSystem } from '../data/waterSystem';
 import { WaterSystem } from './WaterSystem';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
-
 const AsyncStorage = require('@react-native-async-storage/async-storage');
 
 const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body });

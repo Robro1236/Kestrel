@@ -100,20 +100,20 @@ test('area: county names join the type only when it is missing', async () => {
   expect(await name('District of Columbia', null)).toBe('District of Columbia');
 });
 
-// protects=NRI query errors surface as failures; fails_when=an HTTP-200 error body is returned as "no hazards"; no_claim=other ArcGIS error shapes
-test('area: NRI error body throws', async () => {
-  const f = (async () => ok({ error: { code: 400 } })) as unknown as typeof fetch;
-  await expect(fetchArea(37.78, -121.54, f)).rejects.toThrow('FEMA NRI');
-});
-
-// protects=acceptance criterion 10 (400 on bad coords); fails_when=lat=200, missing lon or unknown kind reach upstream; no_claim=Supabase gateway passes the request through
-test('handler: rejects bad coordinates and kinds with 400', async () => {
-  const fetchSpy = jest.fn();
+// protects=acceptance criterion 10 (400 on bad coords) and boundary coordinates; fails_when=valid edges are rejected, or values just outside, a missing one or an unknown kind reach upstream; no_claim=Supabase gateway passes the request through, or upstreams have data at the poles
+test('handler: accepts edge coordinates, rejects bad ones and unknown kinds with 400', async () => {
+  const fetchSpy = jest.fn(async () => ({}));
   const h = makeHandler(memoryCache(), { area: { ttlDays: 30, fetch: fetchSpy } }, () => NOW);
-  for (const qs of ['kind=area&lat=200&lon=0', 'kind=area&lat=10', 'kind=area&lat=&lon=0', 'kind=nope&lat=1&lon=1', 'kind=toString&lat=1&lon=1']) {
-    expect((await h(get(qs))).status).toBe(400);
+  for (const qs of [
+    'kind=area&lat=200&lon=0', 'kind=area&lat=90.01&lon=0', 'kind=area&lat=0&lon=-180.01', 'kind=area&lat=abc&lon=0', 'kind=area&lat=NaN&lon=0', 'kind=area&lat=Infinity&lon=0',
+    'kind=area&lat=10', 'kind=area&lon=5', 'kind=area&lat=&lon=0', 'kind=nope&lat=1&lon=1', 'kind=toString&lat=1&lon=1',
+  ]) {
+    expect([qs, (await h(get(qs))).status]).toEqual([qs, 400]);
   }
   expect(fetchSpy).not.toHaveBeenCalled();
+  for (const qs of ['lat=90&lon=180', 'lat=-90&lon=-180', 'lat=0&lon=0']) {
+    expect([qs, (await h(get(`kind=area&${qs}`))).status]).toEqual([qs, 200]);
+  }
 });
 
 // protects=acceptance criterion 11 (keys at 2 decimals) and caching; fails_when=exact coords reach the key or upstream, or a fresh row is refetched; no_claim=Postgres upsert works
@@ -153,17 +153,6 @@ test('contract: buildKit recognises every hazard name the function sends', () =>
   for (const type of Object.keys(HAZARD_FIELDS)) {
     if (type === 'drought') continue; // adds no items by design; the water section covers it
     expect([type, buildKit(home, [{ type, rating: 'Very High' }]).length > base]).toEqual([type, true]);
-  }
-});
-
-// protects=boundary coordinates; fails_when=valid edges are rejected or values just outside are accepted; no_claim=upstreams have data at the poles
-test('handler: coordinate boundaries', async () => {
-  const h = makeHandler(memoryCache(), { area: { ttlDays: 30, fetch: async () => ({}) } }, () => NOW);
-  for (const qs of ['lat=90&lon=180', 'lat=-90&lon=-180', 'lat=0&lon=0']) {
-    expect([qs, (await h(get(`kind=area&${qs}`))).status]).toEqual([qs, 200]);
-  }
-  for (const qs of ['lat=90.01&lon=0', 'lat=0&lon=-180.01', 'lat=abc&lon=0', 'lat=NaN&lon=0', 'lat=Infinity&lon=0', 'lon=5']) {
-    expect([qs, (await h(get(`kind=area&${qs}`))).status]).toEqual([qs, 400]);
   }
 });
 
@@ -221,11 +210,13 @@ test('handler: CORS on preflight, success and error responses', async () => {
   }
 });
 
-// protects=upstream oddities fail loudly or degrade honestly; fails_when=an FCC 500 looks like "not in the US", or a county missing from NRI throws; no_claim=these are the only odd responses upstreams send
+// protects=upstream oddities fail loudly or degrade honestly; fails_when=an FCC 500 looks like "not in the US", an NRI HTTP-200 error body is returned as "no hazards", or a county missing from NRI throws; no_claim=these are the only odd responses upstreams send
 test('area: upstream edge cases', async () => {
   const fcc500 = (async (input: string | URL | Request) =>
     String(input).includes('fcc') ? new Response('x', { status: 500 }) : ok({ features: [] })) as typeof fetch;
   await expect(fetchArea(1, 1, fcc500)).rejects.toThrow('geo.fcc.gov returned HTTP 500');
+  const nriError = (async () => ok({ error: { code: 400 } })) as unknown as typeof fetch;
+  await expect(fetchArea(37.78, -121.54, nriError)).rejects.toThrow('FEMA NRI');
 
   const noNri = await fetchArea(18.2, -66.5, fakeUpstream({ fcc: [{ county_fips: '72001', county_name: 'Adjuntas', state_code: 'PR' }] }));
   expect(noNri).toMatchObject({ in_us: true, country_code: 'PR', county: 'Adjuntas', county_fips: '72001', hazards: [] });
@@ -442,5 +433,4 @@ test('places: ERs in neighboring counties are included', async () => {
   expect(r.er_counties[0]).toBe('SUTTER, CA');
   // Butte's point is sampled before Yuba's, so without sorting Oroville would come first.
   expect(r.er_hospitals?.map((h) => h.city)).toEqual(['MARYSVILLE', 'OROVILLE']);
-  expect(r.er_hospitals?.map((h) => h.city).sort()).toEqual(['MARYSVILLE', 'OROVILLE']);
 });

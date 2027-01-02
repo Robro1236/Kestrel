@@ -4,19 +4,15 @@ import { fetchElevation } from './elevation';
 const base = { gallons: 12, countryCode: 'US', hazards: [], activeAlerts: [], elevationM: 18 };
 const step = (g: ReturnType<typeof waterGuidance>, id: string) => g.steps.find((s) => s.id === id)?.text ?? '';
 
-// protects=acceptance criterion 6, the JMP < 90 label; fails_when=a low-coverage country (AF, 30.6%) shows no warning or the US shows one; no_claim=jmp.json matches the latest JMP release
-test('water baseline: below 90% warns with the data year, US shows nothing', () => {
-  const af = waterGuidance({ ...base, countryCode: 'AF' }).baseline;
-  expect(af?.text).toMatch(/^Tap water here may not be safe/);
-  expect(af?.source).toBe('WHO/UNICEF JMP, 2024 data');
-  expect(waterGuidance(base).baseline).toBeNull();
-  expect(waterGuidance({ ...base, countryCode: 'us' }).baseline).toBeNull();
-});
-
-// protects=acceptance criterion 6, the missing-country label; fails_when=a country missing from jmp.json (Kenya) or an unknown country shows "may not be safe" or nothing; no_claim=Kenya stays missing from future JMP releases
-test('water baseline: missing or unknown country gets the no-data label', () => {
-  expect(waterGuidance({ ...base, countryCode: 'KE' }).baseline?.text).toMatch(/^We don't have tap water data/);
-  expect(waterGuidance({ ...base, countryCode: null }).baseline?.text).toMatch(/^We don't have tap water data/);
+// protects=acceptance criterion 6, the JMP < 90 and missing-country labels; fails_when=a low-coverage country (AF, 30.6%) shows no warning, the US shows one, or a country missing from jmp.json (Kenya) or unknown shows "may not be safe" or nothing; no_claim=jmp.json matches the latest JMP release, or Kenya stays missing from it
+test('water baseline: warns below 90%, nothing for the US, no-data label otherwise', () => {
+  const baseline = (countryCode: string | null) => waterGuidance({ ...base, countryCode }).baseline;
+  expect(baseline('AF')?.text).toMatch(/^Tap water here may not be safe/);
+  expect(baseline('AF')?.source).toBe('WHO/UNICEF JMP, 2024 data');
+  expect(baseline('US')).toBeNull();
+  expect(baseline('us')).toBeNull();
+  expect(baseline('KE')?.text).toMatch(/^We don't have tap water data/);
+  expect(baseline(null)?.text).toMatch(/^We don't have tap water data/);
 });
 
 // protects=the disaster warning shows exactly for flood, hurricane or earthquake at >= Relatively Moderate; fails_when=a low rating or another hazard (tornado) triggers it, or a qualifying one doesn't; no_claim=the wording matches every health department's advice

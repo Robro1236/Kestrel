@@ -4,9 +4,6 @@ import { Linking, Share } from 'react-native';
 import Family, { cardHtml, EMPTY_PLAN, planText, type MemberPage } from '../app/family';
 import { FamilyPlanLink } from './components/FamilyPlanLink';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
 const mockRouter = { replace: jest.fn(), push: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 

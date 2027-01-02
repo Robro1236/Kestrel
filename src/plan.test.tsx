@@ -3,9 +3,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import Help from '../app/help';
 import Plan from '../app/plan';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
 const mockRouter = { replace: jest.fn() }; // one object, like the real hook; a new one each render reruns the plan's effect
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useIsFocused: () => true }));
 jest.mock('./supabase', () => ({

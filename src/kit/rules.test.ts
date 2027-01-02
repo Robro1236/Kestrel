@@ -20,6 +20,9 @@ test('water: 2 adults + 1 infant + 1 dog is 12 gallons, 15 with a heat-wave rati
   expect(qty(h, [], 'water')).toBe('12 gallons');
   expect(qty(h, [rm('heat_wave')], 'water')).toBe('15 gallons');
   expect(waterGallons({ ...base, cats: 2 }, [])).toBe(8);
+  // A rabbit or bird gets a cat's water; a household saved before otherPets existed still adds up.
+  expect(waterGallons({ ...base, otherPets: 2 }, [])).toBe(8);
+  expect(waterGallons(base, [])).toBe(6);
 });
 
 // protects=a plain household gets exactly the always-on list, with per-person quantities
@@ -31,43 +34,26 @@ test('base kit has only the always items', () => {
   expect(qty(base, [], 'food')).toBe('3 days for 2 people');
 });
 
-// protects=infant items appear exactly when infants > 0, diapers scale by 24 each (criterion 3)
-// fails_when=infant items show for a household with no infants, or the diaper count is wrong
-// no_claim=does not prove 24 diapers is enough for every infant
-test('infant items', () => {
-  const extra = ids({ ...base, infants: 2 }).filter((i) => !BASE_IDS.includes(i));
-  expect(extra).toEqual(['formula', 'diapers', 'wipes', 'rash-cream']);
-  expect(qty({ ...base, infants: 2 }, [], 'diapers')).toBe('48 diapers');
-});
-
-// protects=child items appear exactly when children > 0
-// fails_when=child items are tied to infants or always shown
-// no_claim=nothing about which comfort item suits a child
-test('child items', () => {
-  const extra = ids({ ...base, children: 1 }).filter((i) => !BASE_IDS.includes(i));
-  expect(extra).toEqual(['comfort', 'child-id']);
-});
-
-// protects=senior/mobility items appear for either trigger, once
-// fails_when=only one of the two triggers works, or both together duplicate items
-// no_claim=does not cover specific medical devices
-test('senior or mobility items', () => {
-  const want = ['glasses', 'mobility-parts', 'medical-power'];
-  for (const h of [{ ...base, seniors: 1 }, { ...base, mobility: true }, { ...base, seniors: 1, mobility: true }]) {
-    expect(ids(h).filter((i) => !BASE_IDS.includes(i))).toEqual(want);
+// protects=infant, child, senior/mobility, medication and pet items appear exactly when their input asks for them, once (criterion 3)
+// fails_when=an item shows without its trigger, only one of seniors/mobility works, both together duplicate items, a cat-only or other-pet household gets no pet items, or the diaper count is wrong
+// no_claim=does not prove 24 diapers is enough for every infant, or that a 7-day medication supply is obtainable
+test('household items: each input adds its own and nothing else', () => {
+  const mobility = ['glasses', 'mobility-parts', 'medical-power'];
+  const pets = ['pet-food', 'pet-carrier', 'pet-records', 'pet-photo'];
+  const cases: [Partial<Household>, string[]][] = [
+    [{ infants: 2 }, ['formula', 'diapers', 'wipes', 'rash-cream']],
+    [{ children: 1 }, ['comfort', 'child-id']],
+    [{ seniors: 1 }, mobility],
+    [{ mobility: true }, mobility],
+    [{ seniors: 1, mobility: true }, mobility],
+    [{ medication: true }, ['medications', 'medication-list']],
+    [{ cats: 1 }, pets],
+    [{ otherPets: 1 }, pets],
+  ];
+  for (const [who, want] of cases) {
+    expect([who, ids({ ...base, ...who }).filter((i) => !BASE_IDS.includes(i))]).toEqual([who, want]);
   }
-});
-
-// protects=medication and pet items appear exactly when their inputs are yes / > 0 (criterion 3)
-// fails_when=medication items show without the flag, or a cat-only household gets no pet items
-// no_claim=does not prove a 7-day supply is obtainable
-test('medication and pet items', () => {
-  expect(ids({ ...base, medication: true }).filter((i) => !BASE_IDS.includes(i))).toEqual(['medications', 'medication-list']);
-  expect(ids({ ...base, cats: 1 }).filter((i) => !BASE_IDS.includes(i))).toEqual(['pet-food', 'pet-carrier', 'pet-records', 'pet-photo']);
-  // A rabbit or bird gets the same pet items and a cat's water; a household saved before otherPets existed still adds up.
-  expect(ids({ ...base, otherPets: 1 }).filter((i) => !BASE_IDS.includes(i))).toEqual(['pet-food', 'pet-carrier', 'pet-records', 'pet-photo']);
-  expect(waterGallons({ ...base, otherPets: 2 }, [])).toBe(8);
-  expect(waterGallons(base, [])).toBe(6);
+  expect(qty({ ...base, infants: 2 }, [], 'diapers')).toBe('48 diapers');
 });
 
 // protects=each FEMA hazard type adds its own items and nothing else

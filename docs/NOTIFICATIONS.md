@@ -8,7 +8,7 @@ Off until you do this. With no `EXPO_PUBLIC_VAPID_KEY`, the app hides the switch
 2. Every 2 minutes the database calls the function. It reads the active severe and extreme alerts for the states people are in, keeps warnings and evacuation orders, and wakes the browsers in those zones once per warning.
 3. The wake-up is empty. The browser (`public/sw.js`) asks the weather service itself what is active and shows it. If it can't reach the service, it shows a plain "Open Kestrel" message.
 
-Web only. iPhones need Kestrel on the Home Screen first; the app says so. The store apps would need Apple and Google push accounts.
+Web only. iPhones need Kestrel on the Home Screen first; the app says so. The store apps would need Apple and Google push accounts, and `enableRemoteNotifications` turned on in `app.json`.
 
 ## Turn it on
 

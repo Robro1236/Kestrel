@@ -8,7 +8,7 @@ import { Menu } from './Menu';
 import { Tap } from './Tap';
 import { spring } from '../motion';
 import { t } from '../i18n';
-import { colors, fixed, fonts, HEADER_BAR as BAR } from '../theme';
+import { colors, fixed, fonts, headerPad as BAR } from '../theme';
 
 // 1 while the header is on screen, 0 once it has slid away. Shared so the plan's progress strip can ride under it.
 export const headerShown = new Animated.Value(1);

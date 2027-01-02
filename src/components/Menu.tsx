@@ -1,6 +1,6 @@
 import { type Href, usePathname, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Tap } from './Tap';
 import { Icon } from './Icon';
@@ -83,6 +83,8 @@ export function Menu({ top = 0 }: { top?: number }) {
               <Icon name="close" size={22} color={colors.muted} />
             </Tap>
           </View>
+          {/* Scrolls on a short phone or with large text, so the last items stay reachable. */}
+          <ScrollView>
           {LINKS.filter(([, href]) => county || href !== '/county').map(([label, href]) => (
             // The page you're on is shown but can't be opened again.
             <Tap
@@ -103,6 +105,9 @@ export function Menu({ top = 0 }: { top?: number }) {
           <Tap accessibilityRole="button" onPress={() => chooseLang(getLang() === 'es' ? 'en' : 'es').then(close, () => setLangFailed(true))} style={styles.item}>
             <Text style={styles.itemText}>{getLang() === 'es' ? 'English' : 'Español'}</Text>
           </Tap>
+          <Tap accessibilityRole="link" aria-disabled={path === '/privacy'} disabled={path === '/privacy'} onPress={() => go('/privacy')} style={styles.item}>
+            <Text style={[styles.itemText, path === '/privacy' && styles.here]}>{t('Privacy and sources')}</Text>
+          </Tap>
           <Tap accessibilityRole="button" onPress={reset} style={styles.item}>
             <Text style={[styles.itemText, styles.danger]}>{confirm ? t('Tap again to erase') : t('Reset this device')}</Text>
           </Tap>
@@ -113,6 +118,7 @@ export function Menu({ top = 0 }: { top?: number }) {
                 ? t('Erases your household, location, checklist and family card from this device.')
                 : t('Your household and plan are saved on this device only. Data from FEMA, NWS, EPA, Open-Meteo and Ready.gov.')}
           </Text>
+          </ScrollView>
         </Animated.View>
         </View>
       </Modal>
@@ -123,8 +129,9 @@ export function Menu({ top = 0 }: { top?: number }) {
 const styles = StyleSheet.create({
   burger: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(28,25,23,0.35)' },
-  place: { ...StyleSheet.absoluteFill, alignItems: 'center', paddingHorizontal: 8 },
+  place: { ...StyleSheet.absoluteFill, alignItems: 'center', paddingHorizontal: 8, paddingBottom: 8 },
   sheet: {
+    flexShrink: 1,
     transformOrigin: 'top center', width: '100%', maxWidth: 340,
     backgroundColor: colors.surface, borderRadius: 18, padding: 8, paddingBottom: 14,
     boxShadow: '0 12px 40px rgba(28,25,23,0.22)',

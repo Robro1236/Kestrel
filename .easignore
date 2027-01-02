@@ -1,0 +1,37 @@
+# What Expo cloud builds leave out. Expo reads this INSTEAD of .gitignore, so it repeats that file: keep the two in step.
+# graphify knowledge-graph output (machine-specific paths, cache, rebuildable)
+graphify-out/
+
+# Secrets (Supabase keys etc.)
+.env
+.env.*
+!.env.example
+
+# Claude Code personal files (shared config in .claude/ and .mcp.json is committed)
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Expo / Node
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+*.tsbuildinfo
+/ios
+/android
+.vercel
+# gstack run records (the policy file .gstack/pregate.json is committed)
+.gstack/tmp/
+.claude/launch.json
+docs/college-app-writeup.md
+docs/VOICEOVER.md
+
+# Not needed to build the phone apps
+*.mp4
+/docs/
+/.claude/
+/.gstack/
+/.github/
+/supabase/migrations/
+/api/

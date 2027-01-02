@@ -12,7 +12,7 @@ import { useAppFonts } from '../src/useAppFonts';
 export default function RootLayout() {
   // Fonts ship in the bundle. Never wait on them: until they load (or if they fail) text uses the system font.
   useAppFonts();
-  const bottom = useSafeAreaInsets().bottom;
+  const { top, bottom } = useSafeAreaInsets();
   useEffect(registerOffline, []);
   const lang = useLang();
   if (!lang) return null; // one read from this device's storage
@@ -28,8 +28,9 @@ export default function RootLayout() {
         header: (props) => <Header {...props} />,
         // The header floats over the page and slides; ui.screen leaves room for it (headerPad).
         headerTransparent: true,
+        // Top inset starts pages below the status bar, live: iPads and foldables turn and resize. Header covers that strip.
         // Bottom inset keeps the last card clear of the iPhone home indicator and the Android nav bar (edge-to-edge).
-        contentStyle: { backgroundColor: colors.bg, paddingBottom: bottom },
+        contentStyle: { backgroundColor: colors.bg, paddingTop: top, paddingBottom: bottom },
       }}
     />
   );

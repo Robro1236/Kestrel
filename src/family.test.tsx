@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Linking, Share } from 'react-native';
 
 import Family, { cardHtml, EMPTY_PLAN, planText, type MemberPage } from '../app/family';
 import { FamilyPlanLink } from './components/FamilyPlanLink';
@@ -204,4 +205,13 @@ test('family: a photo for each person', async () => {
   expect(html).toContain(`<h2>Mom</h2><div class="photos"><img src="${jpeg}" alt=""></div><dl><dt>Phone</dt>`);
   expect(html).toContain('<h2>Kid</h2><dl>');
   expect(html).not.toContain('javascript:');
+});
+
+// protects=Email the card still gets the card out on a phone with no mail app (a button that does nothing fails app review); fails_when=the failed mail link is swallowed; no_claim=the share sheet itself opens
+test('family: email falls back to the share sheet without a mail app', async () => {
+  jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no mail app'));
+  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+  await render(<Family />);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Email the card' }));
+  await waitFor(() => expect(share).toHaveBeenCalledWith({ message: expect.stringContaining('Our family emergency plan') }));
 });

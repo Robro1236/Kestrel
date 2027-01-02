@@ -253,7 +253,7 @@ export default function Family() {
     }
     const url = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     if (Platform.OS === 'web' && typeof window !== 'undefined') window.location.href = url;
-    else Linking.openURL(url).catch(() => {});
+    else Linking.openURL(url).catch(() => void print()); // no mail app on this phone: the share sheet still gets the card out
   };
 
   // Android: edge-to-edge stops the window resizing for the keyboard, so lift the form ourselves. iOS uses automaticallyAdjustKeyboardInsets.

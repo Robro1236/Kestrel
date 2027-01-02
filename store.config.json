@@ -1,0 +1,74 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "version": "1.0.0",
+    "categories": [
+      "UTILITIES",
+      "LIFESTYLE"
+    ],
+    "info": {
+      "en-US": {
+        "title": "Kestrel: Emergency Plan",
+        "subtitle": "Your household's disaster kit",
+        "description": "Be ready for a disaster before it happens. Tell Kestrel where you live and who lives with you, and get your household's own emergency plan in about a minute.\n\n• A supply kit with real amounts for your household, including babies, older adults, pets and medical needs\n• The disasters most likely in your county, and what to do about each one\n• Current weather warnings, air quality and water system records for your area (US)\n• The nearest hospitals, fire stations, police, pharmacies and shelters\n• Step-by-step help for when something is happening now\n• A family plan card with contacts, medical needs and meeting places\n• Your plan opens without a connection\n• English and Spanish\n\nFree. No account, no ads, no tracking. What you enter about your family stays on your device.\n\nNOT A GOVERNMENT APP. Kestrel is an independent project. It does not represent and is not endorsed by any government agency. Its information comes from public sources: Ready.gov (https://www.ready.gov), FEMA (https://www.fema.gov), the National Weather Service (https://www.weather.gov), the EPA (https://echo.epa.gov), the CDC (https://www.cdc.gov) and CMS (https://www.cms.gov), plus OpenStreetMap and Open-Meteo.\n\nKestrel does not replace official alerts or 911, and it does not give medical advice. In an emergency, call 911 and follow your local officials.",
+        "keywords": [
+          "emergency",
+          "disaster",
+          "preparedness",
+          "checklist",
+          "earthquake",
+          "flood",
+          "wildfire",
+          "hurricane",
+          "family",
+          "safety"
+        ],
+        "supportUrl": "https://kestrel-tan.vercel.app/privacy",
+        "marketingUrl": "https://kestrel-tan.vercel.app",
+        "privacyPolicyUrl": "https://kestrel-tan.vercel.app/privacy"
+      },
+      "es-MX": {
+        "title": "Kestrel: Plan de emergencia",
+        "subtitle": "El kit de desastre de su hogar",
+        "description": "Prepárese para un desastre antes de que ocurra. Dígale a Kestrel dónde vive y quién vive con usted, y reciba el plan de emergencia de su hogar en cerca de un minuto.\n\n• Un kit de suministros con cantidades reales para su hogar, incluidos bebés, personas mayores, mascotas y necesidades médicas\n• Los desastres más probables en su condado y qué hacer ante cada uno\n• Avisos del tiempo, calidad del aire y registros del sistema de agua de su zona (EE. UU.)\n• Los hospitales, bomberos, policía, farmacias y refugios más cercanos\n• Ayuda paso a paso para cuando algo está pasando ahora\n• Una tarjeta del plan familiar con contactos, necesidades médicas y lugares de encuentro\n• Su plan se abre sin conexión\n• En español e inglés\n\nGratis. Sin cuenta, sin anuncios, sin rastreo. Lo que escribe sobre su familia se queda en su dispositivo.\n\nNO ES UNA APLICACIÓN DEL GOBIERNO. Kestrel es un proyecto independiente. No representa a ninguna agencia del gobierno y ninguna lo respalda. Su información viene de fuentes públicas: Ready.gov (https://www.ready.gov/es), FEMA (https://www.fema.gov/es), el Servicio Nacional de Meteorología (https://www.weather.gov), la EPA (https://echo.epa.gov), los CDC (https://www.cdc.gov) y CMS (https://www.cms.gov), además de OpenStreetMap y Open-Meteo.\n\nKestrel no reemplaza las alertas oficiales ni al 911, y no da consejos médicos. En una emergencia, llame al 911 y siga a las autoridades locales.",
+        "keywords": [
+          "emergencia",
+          "desastre",
+          "preparación",
+          "lista",
+          "terremoto",
+          "inundación",
+          "incendio",
+          "huracán",
+          "familia",
+          "seguridad"
+        ],
+        "supportUrl": "https://kestrel-tan.vercel.app/privacy",
+        "marketingUrl": "https://kestrel-tan.vercel.app",
+        "privacyPolicyUrl": "https://kestrel-tan.vercel.app/privacy"
+      }
+    },
+    "advisory": {
+      "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+      "contests": "NONE",
+      "gambling": false,
+      "gamblingSimulated": "NONE",
+      "horrorOrFearThemes": "NONE",
+      "kidsAgeBand": null,
+      "matureOrSuggestiveThemes": "NONE",
+      "medicalOrTreatmentInformation": "INFREQUENT_OR_MILD",
+      "profanityOrCrudeHumor": "NONE",
+      "ageRatingOverride": "NONE",
+      "koreaAgeRatingOverride": "NONE",
+      "sexualContentGraphicAndNudity": "NONE",
+      "sexualContentOrNudity": "NONE",
+      "unrestrictedWebAccess": false,
+      "violenceCartoonOrFantasy": "NONE",
+      "violenceRealistic": "NONE",
+      "violenceRealisticProlongedGraphicOrSadistic": "NONE"
+    },
+    "release": {
+      "automaticRelease": false
+    }
+  }
+}

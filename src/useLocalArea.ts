@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 import type { Area } from '../app/plan';
 import type { PlacesResult } from './components/NearbyHelp';
-import type { ResolvedLocation } from './data/location';
+import { loadPlace, type ResolvedLocation } from './data/location';
 import type { Warnings } from './data/nws';
 import type { Household } from './kit/rules';
 import { load, loadResult, saveResult } from './storage';
@@ -28,7 +28,7 @@ export function useLocalArea(): LocalArea | null {
     let live = true;
     (async () => {
       const [l, h, a, w, p] = await Promise.all([
-        load<ResolvedLocation>('location'),
+        loadPlace(),
         load<Household>('household'),
         loadResult<Area>('area'),
         loadResult<Warnings>('warnings'),

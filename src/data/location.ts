@@ -1,9 +1,17 @@
 import * as Location from 'expo-location';
 
+import { load } from '../storage';
+
 // countryCode is missing when GPS can't name the place; lookup?kind=area fills it in.
 export type ResolvedLocation = { lat: number; lon: number; label: string; countryCode?: string };
 
 export const isZip = (q: string) => /^\d{5}$/.test(q.trim());
+
+// The saved place at 2 decimals (~1 km). Every lookup starts from this, so the exact spot never leaves the device (app/privacy.tsx promises it).
+export async function loadPlace(): Promise<ResolvedLocation | null> {
+  const l = await load<ResolvedLocation>('location');
+  return l && { ...l, lat: Math.round(l.lat * 100) / 100, lon: Math.round(l.lon * 100) / 100 };
+}
 
 async function getJson(url: string, signal?: AbortSignal) {
   const res = signal ? await fetch(url, { signal }) : await fetch(url);

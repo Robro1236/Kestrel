@@ -189,6 +189,7 @@ Tapping the **Kestrel** logo at the top left always takes you back to your plan.
 | **Disaster history** | Past federal disasters in your county. |
 | **Family plan card** | Your family's contacts, medical info and meeting places. |
 | **Settings → Español / English** | Changes the language. |
+| **Settings → Privacy and sources** | What Kestrel sends and keeps, where its facts come from, and how to contact us. |
 | **Settings → Reset this device** | Erases everything Kestrel saved on this phone. |
 
 At the bottom of the menu: *"Your household and plan are saved on this device only. Data from FEMA, NWS, EPA, Open-Meteo and Ready.gov."*
@@ -277,7 +278,7 @@ Tap **Reset this device**, then tap again when it says **"Tap again to erase"**.
 - **Works without internet.** After you open Kestrel once, your plan, kit and family card still open with no signal, which is exactly when you might need them. The plan shows the date it was saved.
 - **Private.** No account, no sign-up, no name or email asked for.
   - **Stays on your phone only:** who lives with you, your checklist, and everything on your family plan card (names, phones, medical info, photos).
-  - **Sent to our server:** your location (or the ZIP code or city you typed), only so Kestrel can look up the hazards, weather warnings, water system and nearby places for that spot. Nothing else about you (no name, no household, no account) is sent with it.
+  - **Sent for lookups:** your location rounded to about 1 km, or the ZIP code or city you typed, goes to our server and the public services we use, only so Kestrel can look up the hazards, weather warnings, water system and nearby places for that spot. Nothing else about you (no name, no household, no account) is sent with it.
   - **Only if you turn on severe weather notifications:** the codes of your county and weather zone, and this browser's notification address, so the server knows whom to notify. Turning them off, or **Reset this device**, deletes both.
   - **Counted:** making a plan adds 1 to the "households prepared" number. Only the number goes up; nothing about you is sent with it.
 - **Where it works:** the kit, water advice and nearby help work **anywhere in the world**. Local hazards, weather warnings and the water system record are **US only**.
@@ -361,4 +362,5 @@ Every sentence on screen goes through `t()` in `src/i18n.ts`, with its Spanish i
 
 - [docs/SPEC.md](docs/SPEC.md): what we're building and the task plan
 - [docs/data-sources.md](docs/data-sources.md): every public data source, tested
+- [docs/STORE.md](docs/STORE.md): how to publish to the App Store and Google Play
 - [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md): how to turn on severe weather notifications

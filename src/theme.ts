@@ -1,5 +1,4 @@
 import { Platform, StyleSheet, type ViewStyle } from 'react-native';
-import { initialWindowMetrics } from 'react-native-safe-area-context';
 
 // Design tokens. Change the look here; screens and cards read from it.
 // Style: a warm field guide (think Stripe Press). Full principles: docs/DESIGN.md. Rules for every screen:
@@ -37,11 +36,9 @@ export const colors = {
   warnSoft: '#fff4e5',
 };
 
-// The header floats over the page (it slides away on scroll), so scroll content starts below it and the status bar.
-// shortcut: the status bar height is read once at launch; fine in portrait, re-read it if the app ever rotates.
-export const HEADER_BAR = 64;
-export const statusTop = Platform.OS === 'web' ? 0 : initialWindowMetrics?.insets.top ?? 0;
-export const headerPad = HEADER_BAR + statusTop;
+// The header floats over the page (it slides away on scroll), so scroll content starts below it.
+// Pages themselves start under the status bar (contentStyle in app/_layout.tsx), which changes height when an iPad or foldable turns or resizes.
+export const headerPad = 64;
 
 // Web: the document scrolls, not each screen (public/index.html), so iOS Safari can shrink its toolbar while reading.
 // Each screen's ScrollView takes pageScroll to let its content spill into the page; phones keep their own scrolling.

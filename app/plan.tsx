@@ -1,6 +1,7 @@
 import { useIsFocused, useRouter } from 'expo-router';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { Tap } from '../src/components/Tap';
 import { AirBanner, useAirQuality } from '../src/components/AirBanner';
@@ -18,7 +19,7 @@ import { WeatherAlerts } from '../src/components/WeatherAlerts';
 import { WaterSystem } from '../src/components/WaterSystem';
 import { localDay } from '../src/date';
 import { airTier } from '../src/data/airQuality';
-import type { ResolvedLocation } from '../src/data/location';
+import { loadPlace, type ResolvedLocation } from '../src/data/location';
 import { pickFromAlerts } from '../src/kit/emergencies';
 import { activeOnly, fetchWarnings, type Warnings as WarningsData } from '../src/data/nws';
 import { buildKit, KIT_GROUPS, type Hazard, type Household, type KitItem, waterGallons } from '../src/kit/rules';
@@ -26,7 +27,7 @@ import { load, loadResult, recordPlanOnce, save, saveResult, type Saved } from '
 import { lookup, recordPlan } from '../src/supabase';
 import { motionReduced, spring } from '../src/motion';
 import { known, t } from '../src/i18n';
-import { colors, fonts, headerPad, statusTop, ui, pageScroll, fixed } from '../src/theme';
+import { colors, fonts, headerPad, ui, pageScroll, fixed } from '../src/theme';
 
 // Response of lookup?kind=area (see docs/SPEC.md).
 export type Area = {
@@ -61,7 +62,7 @@ export default function Plan() {
     (async () => {
       const [h, l, c, a, w] = await Promise.all([
         load<Household>('household'),
-        load<ResolvedLocation>('location'),
+        loadPlace(),
         load<string[]>('checked'),
         loadResult<Area>('area'),
         loadResult<WarningsData>('warnings'),
@@ -122,8 +123,9 @@ export default function Plan() {
   const strip = useRef(new Animated.Value(0)).current;
   useEffect(() => spring(strip, pinned ? 1 : 0), [strip, pinned]);
   // The strip rides just under the header (web: it floats and slides away).
-  // Tracks the header's bottom edge exactly (it slides headerPad tall), then rests under the status bar: no gap mid-slide.
-  const under = headerShown.interpolate({ inputRange: [0, statusTop / headerPad, 1], outputRange: [statusTop, statusTop, headerPad], extrapolate: 'clamp' });
+  // Tracks the header's bottom edge exactly, then rests at the page's top: no gap mid-slide. The header also slides past the status bar, above the page.
+  const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
+  const under = headerShown.interpolate({ inputRange: [0, top / (top + headerPad), 1], outputRange: [0, 0, headerPad], extrapolate: 'clamp' });
 
   // On each check, green sparks fly from the box into the bar. Positions are in the page's coordinates.
   const page = useRef<ViewInstance>(null);
